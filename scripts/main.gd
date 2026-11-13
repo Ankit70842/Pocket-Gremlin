@@ -77,6 +77,15 @@ func _label(text: String, size: int = 14, color: Color = INK) -> Label:
 	return item
 
 
+func _track_style(color: Color) -> StyleBoxFlat:
+	var box := _style(color, 4)
+	box.content_margin_left = 0
+	box.content_margin_right = 0
+	box.content_margin_top = 0
+	box.content_margin_bottom = 0
+	return box
+
+
 func _button(text: String, action: Callable, primary: bool = false) -> Button:
 	var button := Button.new()
 	button.text = text
@@ -134,8 +143,8 @@ func _build_ui() -> void:
 		var bar := ProgressBar.new()
 		bar.custom_minimum_size = Vector2(0, 7)
 		bar.show_percentage = false
-		bar.add_theme_stylebox_override("background", _style(Color("35453f"), 4))
-		bar.add_theme_stylebox_override("fill", _style(MINT, 4))
+		bar.add_theme_stylebox_override("background", _track_style(Color("35453f")))
+		bar.add_theme_stylebox_override("fill", _track_style(MINT))
 		meter.add_child(bar)
 		bars.append(bar)
 	var actions := HBoxContainer.new()
@@ -161,8 +170,8 @@ func _build_ui() -> void:
 	focus_bar = ProgressBar.new()
 	focus_bar.custom_minimum_size.y = 4
 	focus_bar.show_percentage = false
-	focus_bar.add_theme_stylebox_override("background", _style(Color("35453f"), 3))
-	focus_bar.add_theme_stylebox_override("fill", _style(Color("dab88a"), 3))
+	focus_bar.add_theme_stylebox_override("background", _track_style(Color("35453f")))
+	focus_bar.add_theme_stylebox_override("fill", _track_style(Color("dab88a")))
 	column.add_child(focus_bar)
 	var focus_actions := HBoxContainer.new()
 	column.add_child(focus_actions)
@@ -197,7 +206,7 @@ func _layout() -> void:
 	ui.size = Vector2(get_window().size)
 	ui.get_node("Room").visible = room_open
 	creature.position = Vector2(210, 235) if room_open else Vector2(120, 166)
-	speech.position = Vector2(60, 104) if room_open else Vector2(8, 8)
+	speech.position = Vector2(60, 78) if room_open else Vector2(8, 8)
 	speech.size = Vector2(300, 54) if room_open else Vector2(224, 54)
 	var button: Button = ui.get_node("RoomButton")
 	button.position = Vector2(246, 28) if room_open else Vector2(42, 227)
@@ -309,9 +318,13 @@ func _refresh() -> void:
 		var seconds := ceili(pet.focus_left)
 		focus_label.text = "FOCUS BUDDY  /  %02d:%02d%s" % [seconds / 60, seconds % 60, " · paused" if pet.focus_paused else ""]
 		focus_bar.value = 100.0 * (1.0 - pet.focus_left / pet.focus_duration)
+		if not room_open:
+			ui.get_node("RoomButton").text = "%02d:%02d · Room ↗" % [seconds / 60, seconds % 60]
 	else:
 		focus_label.text = "FOCUS BUDDY  /  %d sessions together" % pet.focus_sessions
 		focus_bar.value = 0.0
+		if not room_open:
+			ui.get_node("RoomButton").text = "Open room ↗"
 
 
 func _say(message: String, duration: float = 4.0) -> void:

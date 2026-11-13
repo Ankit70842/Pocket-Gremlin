@@ -4,7 +4,6 @@ extends Node2D
 var state: RefCounted
 var elapsed: float = 0.0
 var walking: bool = false
-var facing: float = 1.0
 var look := Vector2.ZERO
 const INK := Color("243b40")
 const MINT := Color("a5e6ca")
@@ -16,9 +15,13 @@ func _process(delta: float) -> void:
 
 
 func oval(center: Vector2, radius: Vector2, color: Color) -> void:
-	draw_set_transform(center, 0.0, radius)
-	draw_circle(Vector2.ZERO, 1.0, color, true, -1.0, true)
-	draw_set_transform(Vector2.ZERO)
+	# Draw at final size: scaling a one-pixel antialiased circle blurs its edge.
+	var points := PackedVector2Array()
+	for index in range(49):
+		var angle := TAU * index / 48.0
+		points.append(center + Vector2(cos(angle), sin(angle)) * radius)
+	draw_colored_polygon(points, color)
+	draw_polyline(points, color, 1.0, true)
 
 
 func _draw() -> void:

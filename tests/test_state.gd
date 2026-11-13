@@ -2,9 +2,11 @@ extends SceneTree
 
 const State = preload("res://scripts/pet_state.gd")
 var failures: int = 0
+var checks: int = 0
 
 
 func check(condition: bool, message: String) -> void:
+	checks += 1
 	if not condition:
 		failures += 1
 		printerr("FAIL: " + message)
@@ -45,5 +47,5 @@ func _initialize() -> void:
 	check(pet.fullness == before, "invalid elapsed time ignored")
 	pet.tick(100000.0)
 	check(pet.fullness >= 0.0 and pet.joy >= 0.0, "needs stay nonnegative")
-	print("State tests: ", "PASS" if failures == 0 else "FAIL", " (18 checks)")
+	print("State tests: %s (%d checks)" % ["PASS" if failures == 0 else "FAIL", checks])
 	quit(1 if failures else 0)
