@@ -2,6 +2,7 @@ extends Node2D
 
 const State = preload("res://scripts/pet_state.gd")
 const Creature = preload("res://scripts/creature.gd")
+const Store = preload("res://scripts/save_store.gd")
 const INK := Color("e5ebe5")
 const MUTED := Color("94aaa5")
 const MINT := Color("a5e6ca")
@@ -28,14 +29,19 @@ var walk_direction: float = 1.0
 var move_remainder: float = 0.0
 var message_time: float = 8.0
 var rng := RandomNumberGenerator.new()
+var store = Store.new()
+var save_elapsed: float = 0.0
+var save_warning_shown: bool = false
 
 
 func _ready() -> void:
 	rng.randomize()
+	store.load_into(pet)
 	Engine.max_fps = 30
 	get_viewport().transparent_bg = true
 	get_window().min_size = Vector2i(240, 270)
 	get_window().close_requested.connect(_quit)
+	get_window().always_on_top = pet.always_on_top
 	creature = Creature.new()
 	creature.state = pet
 	add_child(creature)
@@ -43,8 +49,13 @@ func _ready() -> void:
 	_build_ui()
 	_layout()
 	var area := DisplayServer.screen_get_usable_rect()
-	get_window().position = area.position + Vector2i(area.size.x - 460, maxi(20, (area.size.y - 700) / 2))
+	get_window().position = area.position + Vector2i(area.size.x - 460, maxi(20, (area.size.y - 700) / 2)) if pet.window_position == Vector2i(-1, -1) else pet.window_position
+	_clamp_window()
 	_say("Oh. You live here too?", 8.0)
+	if store.status == "recovered":
+		_say("Recovered our last safe save. Still friends.", 12.0)
+	elif store.status == "damaged":
+		_say("Our save was unreadable. A fresh little start.", 12.0)
 
 
 func _style(color: Color, radius: int = 18) -> StyleBoxFlat:
@@ -140,6 +151,7 @@ func _build_ui() -> void:
 	outfits.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for outfit in ["Just me", "Little sprout", "Party hat", "Bow tie"]:
 		outfits.add_item(outfit)
+	outfits.select(["none", "sprout", "party", "bow"].find(pet.accessory))
 	outfits.item_selected.connect(func(index: int):
 		pet.accessory = ["none", "sprout", "party", "bow"][index]
 		_say("Fashion is my passion. Allegedly."))
@@ -230,6 +242,10 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	pet.tick(delta)
+	save_elapsed += delta
+	if save_elapsed >= 30.0:
+		save_elapsed = 0.0
+		_save()
 	idle_time += delta
 	message_time = maxf(0.0, message_time - delta)
 	speech.visible = message_time > 0.0
@@ -364,4 +380,19 @@ func _focus_completed() -> void:
 
 
 func _quit() -> void:
+	_save()
 	get_tree().quit()
+
+
+func _save() -> void:
+	pet.window_position = get_window().position
+	if not store.save(pet) and not save_warning_shown:
+		save_warning_shown = true
+		push_warning(store.last_error)
+		_say("I couldn't save. Check your disk permissions.", 12.0)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		pressed = false
+		dragging = false
