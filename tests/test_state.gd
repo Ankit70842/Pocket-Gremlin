@@ -1,0 +1,49 @@
+extends SceneTree
+
+const State = preload("res://scripts/pet_state.gd")
+var failures: int = 0
+
+
+func check(condition: bool, message: String) -> void:
+	if not condition:
+		failures += 1
+		printerr("FAIL: " + message)
+
+
+func _initialize() -> void:
+	var pet = State.new()
+	check(pet.feed(), "hungry pet accepts a snack")
+	check(not pet.feed(), "full pet refuses another snack")
+	check(pet.fullness == 100.0, "food clamps at 100")
+	check(pet.pet(), "first pet accepted")
+	check(not pet.pet(), "rapid petting cannot farm friendship")
+	pet.tick(3.1)
+	check(pet.pet(), "petting recovers after cooldown")
+	pet.energy = 7.0
+	pet.tick(1.0)
+	check(pet.sleeping, "exhausted creature sleeps")
+	check(not pet.play(), "exhausted pet refuses play")
+	pet.tick(200.0)
+	check(pet.energy == 100.0, "sleep restores energy within bounds")
+	pet.start_focus(1)
+	pet.focus_paused = true
+	pet.tick(60.0)
+	check(pet.focus_left == 60.0, "paused focus does not advance")
+	pet.focus_paused = false
+	pet.tick(61.0)
+	check(pet.focus_sessions == 1, "focus completion counted once")
+	pet.tick(61.0)
+	check(pet.focus_sessions == 1, "completion not repeated")
+	pet.start_focus(2)
+	check(pet.focus_left == 0.0, "unsupported duration rejected")
+	pet.start_focus(15)
+	pet.cancel_focus()
+	check(pet.focus_left == 0.0, "focus cancellation clears timer")
+	var before: float = pet.fullness
+	pet.tick(-10.0)
+	pet.tick(INF)
+	check(pet.fullness == before, "invalid elapsed time ignored")
+	pet.tick(100000.0)
+	check(pet.fullness >= 0.0 and pet.joy >= 0.0, "needs stay nonnegative")
+	print("State tests: ", "PASS" if failures == 0 else "FAIL", " (18 checks)")
+	quit(1 if failures else 0)
