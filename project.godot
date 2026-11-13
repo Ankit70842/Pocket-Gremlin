@@ -1,0 +1,27 @@
+; Pocket Gremlin — open with Godot 4.5 or later.
+config_version=5
+
+[application]
+config/name="Pocket Gremlin"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.5", "GL Compatibility")
+config/description="A small, slightly incompetent desktop roommate."
+
+[display]
+window/size/viewport_width=420
+window/size/viewport_height=500
+window/size/window_width_override=420
+window/size/window_height_override=500
+window/size/borderless=true
+window/size/transparent=true
+window/size/always_on_top=true
+window/per_pixel_transparency/allowed=true
+window/energy_saving/keep_screen_on=false
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0, 0, 0, 0)
+
+[audio]
+driver/enable_input=false
