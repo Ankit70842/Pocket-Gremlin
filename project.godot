@@ -6,6 +6,7 @@ config/name="Pocket Gremlin"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 config/description="A small, slightly incompetent desktop roommate."
+config/icon="res://icon.svg"
 
 [display]
 window/size/viewport_width=420

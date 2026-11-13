@@ -157,6 +157,7 @@ func _build_ui() -> void:
 	column.add_child(wardrobe)
 	wardrobe.add_child(_label("OUTFIT", 10, MUTED))
 	var outfits := OptionButton.new()
+	outfits.name = "Outfits"
 	outfits.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for outfit in ["Just me", "Little sprout", "Party hat", "Bow tie"]:
 		outfits.add_item(outfit)
@@ -213,6 +214,7 @@ func _layout() -> void:
 	button.size = Vector2(150, 34)
 	button.text = "To desktop ↗" if room_open else "Open room ↗"
 	_clamp_window()
+	_update_mouse_region()
 	queue_redraw()
 
 
@@ -229,7 +231,8 @@ func _draw() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
-		var over_pet: bool = event.position.distance_to(creature.position) < 90.0
+		# Exclude the desktop room button just below the creature's feet.
+		var over_pet: bool = Rect2(creature.position + Vector2(-82, -110), Vector2(164, 170)).has_point(event.position)
 		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and over_pet:
 			_toggle_room()
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -257,20 +260,44 @@ func _process(delta: float) -> void:
 		_save()
 	idle_time += delta
 	message_time = maxf(0.0, message_time - delta)
-	speech.visible = message_time > 0.0
+	var show_message: bool = message_time > 0.0
+	if speech.visible != show_message:
+		speech.visible = show_message
+		_update_mouse_region()
 	if pressed:
-		var offset := DisplayServer.mouse_get_position() - press_mouse
-		if offset.length() > 5:
-			dragging = true
-		if dragging:
-			get_window().position = press_window + offset
-			walk_time = 0.0
+		_drag_to(DisplayServer.mouse_get_position())
 	creature.look = (get_viewport().get_mouse_position() - creature.position) / 35.0
 	if idle_time > 90.0 and not pet.sleeping and pet.focus_left <= 0.0:
 		pet.toggle_sleep()
 		_say("Just resting my entire personality.")
 	_wander(delta)
 	_refresh()
+
+
+func _drag_to(mouse_position: Vector2i) -> void:
+	var offset := mouse_position - press_mouse
+	if offset.length() > 5:
+		dragging = true
+	if dragging:
+		get_window().position = press_window + offset
+		walk_time = 0.0
+
+
+func _update_mouse_region() -> void:
+	# On Windows the polygon also clips drawing. Include the speech, toy, hat,
+	# and visible room button, while letting the surrounding desktop receive input.
+	if room_open or pet.room_mode:
+		get_window().mouse_passthrough_polygon = PackedVector2Array()
+		return
+	var points := PackedVector2Array()
+	if speech.visible:
+		points.append_array(PackedVector2Array([Vector2(8, 8), Vector2(232, 8), Vector2(232, 62), Vector2(206, 62)]))
+	else:
+		points.append_array(PackedVector2Array([Vector2(34, 54), Vector2(206, 54)]))
+	points.append_array(PackedVector2Array([Vector2(206,180),Vector2(236,180),Vector2(236,225),Vector2(194,225),Vector2(194,267),Vector2(40,267),Vector2(40,225),Vector2(4,225),Vector2(4,180),Vector2(34,180)]))
+	if speech.visible:
+		points.append_array(PackedVector2Array([Vector2(34,62), Vector2(8,62)]))
+	get_window().mouse_passthrough_polygon = points
 
 
 func _wander(delta: float) -> void:
@@ -331,6 +358,7 @@ func _say(message: String, duration: float = 4.0) -> void:
 	speech.text = message
 	message_time = duration
 	speech.visible = true
+	_update_mouse_region()
 
 
 func _pet() -> void:
@@ -364,6 +392,7 @@ func _toggle_room() -> void:
 
 func _toggle_backdrop() -> void:
 	pet.room_mode = not pet.room_mode
+	_update_mouse_region()
 	_say("Backdrop %s in desktop mode." % ("on" if pet.room_mode else "off"))
 	queue_redraw()
 
@@ -388,6 +417,7 @@ func _stop_focus() -> void:
 
 
 func _focus_completed() -> void:
+	idle_time = 0.0
 	_say("We did it! Mostly you. I was here though.", 12.0)
 	pet.perform("love", 5.0)
 
