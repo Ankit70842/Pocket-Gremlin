@@ -48,11 +48,25 @@ var ui_scale: float = 1.0
 var muted: bool = true
 var volume: float = 0.35
 var paused: bool = false
+var stage: int = 0
+var highest_stage: int = 0
+var color_variant: String = "original"
+var speech_enabled: bool = true
+var shared_seconds: float = 0.0
+var shared_credits: int = 0
+var best_game_score: int = 0
 
 
 func tick(delta: float) -> void:
 	if delta <= 0.0 or not is_finite(delta) or paused:
 		return
+	# Credit actual shared app time conservatively; a resume/stall cannot farm hours.
+	shared_seconds += minf(delta,5.0)
+	var credits := int(shared_seconds / 300.0)
+	if credits > shared_credits:
+		friendship += credits-shared_credits
+		gain_experience((credits-shared_credits)*2)
+		shared_credits = credits
 	fullness = clampf(fullness - delta * 0.018, 0.0, 100.0)
 	joy = clampf(joy - delta * 0.012, 0.0, 100.0)
 	energy = clampf(energy + delta * (0.8 if sleeping else -0.025), 0.0, 100.0)
@@ -227,3 +241,22 @@ func reset_timer() -> void:
 	if focus_duration > 0.0:
 		focus_left = focus_duration
 		focus_paused = true
+
+
+func eligible_stage() -> int:
+	if experience >= 180 and friendship >= 45:
+		return 2
+	if experience >= 60 and friendship >= 15:
+		return 1
+	return 0
+
+
+func change_stage(next: int, confirmed: bool = false) -> bool:
+	if next < 0 or next > 2:
+		return false
+	if next > highest_stage:
+		if not confirmed or next > eligible_stage():
+			return false
+		highest_stage = next
+	stage = next
+	return true

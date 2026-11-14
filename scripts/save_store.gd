@@ -2,7 +2,7 @@ extends RefCounted
 ## Versioned, validated JSON; write a temporary file before replacing the save.
 
 const State = preload("res://scripts/pet_state.gd")
-const VERSION := 2
+const VERSION := 3
 var path: String
 var status: String = "new"
 var last_error: String = ""
@@ -24,7 +24,7 @@ func _read(candidate: String) -> Dictionary:
 	var data = parser.data
 	if not data is Dictionary:
 		return {}
-	if not _finite_number(data.get("version")) or (data.get("version") != 1 and data.get("version") != VERSION):
+	if not _finite_number(data.get("version")) or data.get("version") < 1 or data.get("version") > VERSION or fmod(float(data.get("version")),1.0) != 0:
 		return {}
 	return data
 
@@ -41,7 +41,7 @@ func load_into(pet: RefCounted) -> void:
 		pet.set(key, _number(data, key, pet.get(key), 0.0, 100.0))
 	for key in ["friendship", "focus_sessions", "experience", "break_sessions"]:
 		pet.set(key, int(_number(data, key, pet.get(key), 0.0, 1000000.0)))
-	for key in ["sleeping", "reduced_motion", "always_on_top", "room_mode", "muted", "antics", "wandering", "animations", "click_through", "paused"]:
+	for key in ["sleeping", "reduced_motion", "always_on_top", "room_mode", "muted", "antics", "wandering", "animations", "click_through", "paused", "speech_enabled"]:
 		if data.get(key) is bool:
 			pet.set(key, data[key])
 	if data.get("version") == 1:
@@ -74,6 +74,13 @@ func load_into(pet: RefCounted) -> void:
 	if data.get("memory") is Dictionary:
 		for key in pet.memory:
 			pet.memory[key] = int(_number(data["memory"], key, 0.0, 0.0, 1000000.0))
+	pet.highest_stage = int(_number(data,"highest_stage",0,0,2))
+	pet.stage = int(_number(data,"stage",0,0,pet.highest_stage))
+	pet.shared_seconds = _number(data,"shared_seconds",0,0,100000000.0)
+	pet.shared_credits = int(_number(data,"shared_credits",int(pet.shared_seconds/300.0),0,int(pet.shared_seconds/300.0)))
+	pet.best_game_score = int(_number(data,"best_game_score",0,0,1000))
+	if data.get("color_variant") in ["original","sunrise","moonlight"]:
+		pet.color_variant = data.color_variant
 
 
 func _finite_number(value: Variant) -> bool:
@@ -92,6 +99,11 @@ func save(pet: RefCounted) -> bool:
 		last_error = "This save was created by a newer Pocket Gremlin. It was left untouched."
 		return false
 	var previous := _read(path)
+	if previous.get("version") == 2 and not FileAccess.file_exists(path+".v2-backup"):
+		var error := DirAccess.copy_absolute(ProjectSettings.globalize_path(path),ProjectSettings.globalize_path(path+".v2-backup"))
+		if error != OK:
+			last_error = "Could not preserve the original v2 save."
+			return false
 	if previous.get("version") == 1 and not FileAccess.file_exists(path+".v1-backup"):
 		var migration_error := DirAccess.copy_absolute(ProjectSettings.globalize_path(path),ProjectSettings.globalize_path(path+".v1-backup"))
 		if migration_error != OK:
@@ -99,6 +111,8 @@ func save(pet: RefCounted) -> bool:
 			return false
 	var data := {"version": VERSION}
 	for key in ["fullness", "energy", "joy", "friendship", "focus_sessions", "sleeping", "reduced_motion", "always_on_top", "room_mode", "accessory", "focus_duration", "focus_left", "affection", "experience", "memory", "unlocked", "muted", "volume", "antics", "wandering", "animations", "click_through", "movement_speed", "ui_scale", "focus_minutes", "break_minutes", "focused_seconds", "break_sessions", "focus_phase", "paused"]:
+		data[key] = pet.get(key)
+	for key in ["stage","highest_stage","color_variant","speech_enabled","shared_seconds","shared_credits","best_game_score"]:
 		data[key] = pet.get(key)
 	data["position"] = [pet.window_position.x, pet.window_position.y]
 	var temp := path + ".tmp"
