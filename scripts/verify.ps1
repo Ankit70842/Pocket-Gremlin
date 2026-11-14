@@ -17,6 +17,7 @@ try {
         @('--headless', '--path', $projectRoot, '--script', 'tests/test_state.gd'),
         @('--headless', '--path', $projectRoot, '--script', 'tests/test_save.gd'),
         @('--headless', '--path', $projectRoot, '--script', 'tests/test_upgrade.gd'),
+        @('--headless', '--path', $projectRoot, '--script', 'tests/test_behavior.gd'),
         @('--headless', '--path', $projectRoot, '--script', 'tests/test_app.gd')
     )
     if ($Capture) { $steps += ,@('--path', $projectRoot, '--script', 'tests/test_app.gd', '--', '--capture') }
