@@ -19,6 +19,7 @@ try {
         @('--headless', '--path', $projectRoot, '--script', 'tests/test_upgrade.gd'),
         @('--headless', '--path', $projectRoot, '--script', 'tests/test_behavior.gd'),
         @('--headless', '--path', $projectRoot, '--script', 'tests/test_visual.gd'),
+        @('--headless', '--path', $projectRoot, '--script', 'tests/test_desktop.gd'),
         @('--headless', '--path', $projectRoot, '--script', 'tests/test_app.gd')
     )
     if ($Capture) {
