@@ -206,7 +206,7 @@ func show_action(kind: String) -> void:
 		column.add_child(app._label("Favorite: cookies. Tiny trees remain suspicious.",11,app.MUTED))
 	elif kind == "play":
 		for toy in ["ball","feather","box","star"]:
-			var button := _tile({"ball":"Bouncy ball","feather":"Feather wand","box":"Cozy box","star":"Star catch"}[toy],icon({"ball":2,"feather":10,"box":11,"star":6}[toy]),func():
+			var button := _tile({"ball":"Bouncy ball","feather":"Feather wand","box":"Cozy box ♥","star":"Star catch"}[toy],icon({"ball":2,"feather":10,"box":11,"star":6}[toy]),func():
 				if toy == "star": app._start_game()
 				else: toy_choice = toy; app._play()
 				actions.hide())

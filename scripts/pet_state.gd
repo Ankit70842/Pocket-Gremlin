@@ -7,6 +7,7 @@ signal break_completed
 signal reward_unlocked(item: String)
 
 const FOODS := {"cookie": [25.0, 8.0], "berries": [18.0, 6.0], "soup": [32.0, 4.0], "broccoli": [20.0, -2.0]}
+const FAVORITE_TOY := "box"
 const REWARDS := {"none": 0, "sprout": 0, "party": 0, "bow": 0, "scarf": 30, "crown": 90, "cape": 160}
 
 var fullness: float = 75.0
@@ -129,9 +130,9 @@ func play(kind: String = "ball") -> bool:
 	if energy < 15.0 or game_cooldown > 0.0 or kind not in ["ball", "feather", "box"]:
 		return false
 	wake()
-	energy = maxf(0.0, energy - 8.0)
-	joy = minf(100.0, joy + 15.0)
-	friendship += 2
+	energy = maxf(0.0, energy - (4.0 if kind == FAVORITE_TOY else 8.0))
+	joy = minf(100.0, joy + (18.0 if kind == FAVORITE_TOY else 15.0))
+	friendship += 3 if kind == FAVORITE_TOY else 2
 	toy = kind
 	game_cooldown = 5.0
 	memory["games"] += 1
