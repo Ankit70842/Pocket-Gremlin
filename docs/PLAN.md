@@ -33,6 +33,19 @@ directory, never in the repository. No offline need decay: returning should feel
 Each milestone gets a reviewed local commit after its relevant checks pass.
 No remote publication or license selection is included.
 
+## Implemented result
+
+The foundation, state simulation, procedural character, room controls, focus
+sessions, validated saves and recovery, input footprint, and portable package are
+implemented. The final suites cover 51 distinct assertions and pass in headless
+mode; the app integration suite also passes with native OpenGL. Actual viewport
+renders were inspected. Physical OS input and multi-monitor verification remain
+limited by the unavailable computer-use helper; see `VERIFICATION.md`.
+
+The local portable package uses the official editor binary as a runtime so it
+works without downloading the much larger export-template bundle. Its resource
+pack is compiled and smoke-tested independently from the source folder.
+
 ## Demo
 
 Launch, pet and drag the gremlin, open its room, feed it, throw a toy, start a
