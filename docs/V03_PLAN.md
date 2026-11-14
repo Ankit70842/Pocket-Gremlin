@@ -26,3 +26,21 @@ can stay; remove the always-visible room and replace it with action popups.
 
 Use focused milestone commits after checks. Native pointer/DPI checks require
 an available desktop helper; don't substitute programmatic tests for physical QA.
+
+## Completed release
+
+Original Dewkin art, three stages/72 atlas cells, reversible evolution, cached pose rendering, compact action popups, floating focus timer, native parent-restricted tray bridge, accelerated wandering and existing care/progression/accessories are implemented. The final finish pass added only optional Chill Mode and interaction/stability fixes. Final essential checks: 263 headless, 57 native app and 12 native visual checks passed. Portable release uses official Godot release runtime; publishing is authorized to Ankit70842/Pocket-Gremlin. See VERIFICATION.md for physical desktop limits.
+
+Meaningful v0.3 milestones, preserving the previous 20 commits:
+
+- 076fb02: original three-stage art and frame metadata.
+- 41f7711: earned/reversible evolution and v3 save compatibility.
+- 0569c89: illustrated pose renderer and frame-aware cosmetics.
+- 778d372: accelerated motion and bounded optional mini-game.
+- a8f1496: creature-first UI and native tray hiding.
+- 2fc13c7: favorite low-energy comfort toy.
+- 12b736b: Chill Mode and final interaction polish.
+- 9d1cc4a: v0.3 portable release recipe and runtime provenance.
+- Final documentation commit: actual captures, verification and measured performance.
+
+No further feature expansion is planned for this release.

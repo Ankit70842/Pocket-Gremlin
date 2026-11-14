@@ -1,40 +1,28 @@
-# Short native workload observation
+﻿# Native workload observations
 
-Run on 14 November 2026 with Godot 4.5.1, Windows, RTX 4050 Laptop GPU and
-12 logical processors. The portable editor executable served as the runtime.
-This is a short development measurement, not a benchmark against other pets.
+Windows, 14 November 2026; Godot 4.5.1, RTX 4050 Laptop GPU, 12 logical processors. Five seconds per mode after warmup, isolated saves, process-specific CPU and working-set samples. These short runs indicate scale, not guaranteed improvements or battery life.
+
+| Version/runtime | Total CPU capacity, mean | Peak working set |
+| --- | ---: | ---: |
+| v0.2 editor runtime baseline | 0.795% | 205.81 MiB |
+| v0.3 editor runtime, before final small refinements | 0.777% | 190.33 MiB |
+| v0.3 final official release runtime | 0.964% | 200.69 MiB |
+
+Final release run: 28.77 seconds elapsed, 3.328 CPU-seconds. Aggregate CPU percentages divide by all 12 logical processors; 0.964% corresponds to about 11.6% of one logical processor. Runtime differences and startup noise prevent attributing the small changes solely to code. The release executable reduces distributable size, but did not reduce working-set memory in this sample.
+
+| Final release mode | Observed FPS | Mean frame work | Max frame work |
+| --- | ---: | ---: | ---: |
+| Active | 30.00 | 2.54 ms | 8.04 ms |
+| Focus | 15.00 | 2.38 ms | 7.03 ms |
+| Sleep | 15.00 | 1.43 ms | 1.92 ms |
+| Hidden in tray | 5.00 | 1.33 ms | 10.01 ms |
+
+The app caps active UI at 30 FPS, sleep/focus at 15 and hidden/paused companion at 5. Open controls remain at 30 even when paused. Frames and atlas regions are cached, UI refreshes are throttled, toy geometry is bounded, and the native bridge exits after each command. There is no continuously running helper service.
+
+Godot release builds report static allocation counters as zero; this is unavailable instrumentation, not zero memory use. Frame work can include engine waiting. Short tray samples exaggerate individual spikes. No claim of leak freedom, long-run gaming performance or behavior on other hardware is made.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/benchmark.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/benchmark.ps1 -GodotRuntime .tools/godot-release/windows_release_x86_64.exe
 ```
 
-The script isolates user data, samples the exact child process's CPU and working
-set, and stops it on timeout. The app script samples five seconds in each mode
-after a short warmup. No computer-wide activity is recorded.
-
-| Mode | Observed FPS | Mean frame processing time | Max sampled frame processing time |
-| --- | ---: | ---: | ---: |
-| Active | 30.00 | 3.14 ms | 5.16 ms |
-| Focus | 15.00 | 3.62 ms | 8.69 ms |
-| Sleeping | 15.00 | 3.42 ms | 6.79 ms |
-| Minimized/tray | 5.00 | 4.22 ms | 20.23 ms |
-
-The full 26.63-second run consumed 2.34 CPU-seconds, averaging **0.73% of the
-machine's aggregate CPU capacity** (12 logical processors), including startup.
-That is approximately 8.8% of one logical processor, not 0.73% of one core.
-Peak working set was **202.05 MiB**. Godot's reported static allocations rose
-from 33.47 to 33.61 MiB across this short sequence. Static allocations exclude
-parts of OS/driver/GPU memory and are not the process working set.
-
-Lower frame caps reduce work frequency; per-frame latency does not necessarily
-decrease while minimized, and a single spike weighs heavily in a 25-frame sample.
-The run does not prove leak freedom, battery consumption or behavior on other GPUs.
-The full editor runtime and graphics driver make the working set substantial for
-a small pet. A release-template build is a possible future size optimization.
-
-Implemented measures: 30/15/5 FPS mode caps, four UI refreshes per second, reduced
-sleeping/focus redraw frequency, disabled character processing while minimized,
-cached ellipse points, reused sound players/streams, and bounded toy geometry.
-No background helper service or polling of other applications is used.
-
-Raw observations are in `benchmark-results.json` and `process-metrics.json`.
+Raw evidence: `v02-baseline-frames.json`, `v02-baseline-process.json`, `v03-editor-frames.json`, `v03-editor-process.json`, `v03-release-frames.json`, `v03-release-process.json`. Historical v0.2 report: [V02_PERFORMANCE.md](V02_PERFORMANCE.md).
