@@ -9,6 +9,7 @@ var game: RefCounted
 var elapsed := 0.0
 var walking := false
 var running := false
+var movement_direction := 1.0
 var look := Vector2.ZERO
 var gaze := Vector2.ZERO
 var pointer := Vector2.ZERO
@@ -66,7 +67,7 @@ func _process(delta: float) -> void:
 	elif pose in ["idle","sit","sleep"]: target.y = sin(elapsed*2)*0.9*motion
 	body_offset = body_offset.lerp(target,1-exp(-delta*15))
 	if walking or running:
-		var next_facing: float = director.direction if director != null else 1.0
+		var next_facing: float = movement_direction
 		if next_facing != facing:
 			facing = next_facing
 			_update_outline()
@@ -114,7 +115,9 @@ func _draw_frame(form: int, index: int, alpha: float) -> void:
 	tint.a = alpha
 	if facing < 0:
 		draw_set_transform(Vector2.ZERO,0,Vector2(-1,1))
-	draw_texture_rect(Atlas.texture(form,index),rect,false,tint)
+	var tile: AtlasTexture = Atlas.texture(form,index)
+	# A three-pixel atlas gutter prevents neighboring-cell edge slivers and bleed.
+	draw_texture_rect_region(tile.atlas,rect.grow(-3*scale_value),tile.region.grow(-3),tint,false,true)
 	draw_set_transform(Vector2.ZERO)
 
 func _draw() -> void:

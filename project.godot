@@ -10,10 +10,11 @@ config/description="A small, slightly incompetent desktop roommate."
 config/icon="res://icon.svg"
 
 [display]
-window/size/viewport_width=420
-window/size/viewport_height=500
-window/size/window_width_override=420
-window/size/window_height_override=500
+window/size/viewport_width=260
+window/size/viewport_height=290
+window/size/window_width_override=260
+window/size/window_height_override=290
+window/subwindows/embed_subwindows=false
 window/size/borderless=true
 window/size/transparent=true
 window/size/always_on_top=true

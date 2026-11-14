@@ -3,6 +3,39 @@ extends RefCounted
 var indicator: StatusIndicator
 var tray_menu: PopupMenu
 var startup_override: String = ""
+var bridge_state: Dictionary = {}
+
+func bridge(command: String, window: Window) -> Dictionary:
+	if DisplayServer.get_name() == "headless" or OS.get_name() != "Windows": return {}
+	var path := ProjectSettings.globalize_path("res://native/bin/pocket-gremlin-bridge.exe")
+	var args := OS.get_cmdline_args()
+	var index := args.find("--main-pack")
+	if index >= 0 and index+1 < args.size():
+		path = args[index+1].get_base_dir().path_join("native/bin/pocket-gremlin-bridge.exe")
+	if not FileAccess.file_exists(path): return {}
+	var handle := DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE,window.get_window_id())
+	var arguments := [command,str(handle),str(OS.get_process_id())]
+	if command != "info":
+		# Style/visibility changes send messages to the owning GUI thread. Never
+		# block that same thread waiting for a child which needs it to pump messages.
+		var pid := OS.create_process(path,arguments,false)
+		return {"pending":true,"pid":pid} if pid > 0 else {}
+	var output := []
+	var code := OS.execute(path,arguments,output,false,false)
+	if code != 0: return {}
+	var data = JSON.parse_string("".join(output))
+	if data is Dictionary:
+		bridge_state = data
+		return data
+	return {}
+
+func wait_job(pid: int, window: Window) -> bool:
+	if pid <= 0: return false
+	var deadline := Time.get_ticks_msec()+3000
+	while OS.is_process_running(pid):
+		if Time.get_ticks_msec() > deadline: return false
+		await window.get_tree().process_frame
+	return true
 
 func monitor_rects() -> Array[Rect2i]:
 	var areas: Array[Rect2i] = []
@@ -45,7 +78,8 @@ func attach_tray(app: Node) -> bool:
 	tray_menu = PopupMenu.new()
 	tray_menu.name = "TrayMenu"
 	tray_menu.prefer_native_menu = true
-	tray_menu.add_item("Show gremlin / room",0)
+	tray_menu.add_item("Show Dewkin",0)
+	tray_menu.add_item("Preferences",3)
 	tray_menu.add_item("Pause / resume companion",1)
 	tray_menu.add_separator()
 	tray_menu.add_item("Save and quit",2)
@@ -56,6 +90,7 @@ func attach_tray(app: Node) -> bool:
 			0: app._restore_from_tray()
 			1: app._setting("paused",not app.pet.paused)
 			2: app._quit()
+			3: app.interface.show_settings()
 	)
 	return true
 
