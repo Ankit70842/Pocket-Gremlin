@@ -50,6 +50,7 @@ func _initialize() -> void:
 	migrated.volume = 0.2
 	migrated.paused = true
 	check(store.save(migrated), "migrated save upgrades safely")
+	check(FileAccess.file_exists(path+".v1-backup") and JSON.parse_string(FileAccess.get_file_as_string(path+".v1-backup")).get("friendship") == 42, "original v1 save is archived before migration")
 	var loaded = State.new()
 	store.load_into(loaded)
 	check(loaded.affection == 88 and is_equal_approx(loaded.volume, 0.2), "new needs and preferences roundtrip")
@@ -59,7 +60,7 @@ func _initialize() -> void:
 	file.close()
 	check(not store.save(pet), "future save is never overwritten")
 	check(FileAccess.get_file_as_string(path).contains("1234"), "future save bytes survive failed write")
-	for suffix in ["", ".bak", ".tmp"]:
+	for suffix in ["", ".bak", ".tmp", ".v1-backup"]:
 		if FileAccess.file_exists(path + suffix):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + suffix))
 	print("Upgrade tests: %s (%d checks)" % ["PASS" if failures == 0 else "FAIL", checks])

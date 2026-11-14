@@ -51,7 +51,7 @@ func _process(delta: float) -> void:
 		target_scale = Vector2.ONE.lerp(target_scale,0.18)
 	body_scale = body_scale.lerp(target_scale, 1.0 - exp(-delta * 10))
 	body_offset = body_offset.lerp(target_offset, 1.0 - exp(-delta * 12))
-	gaze = gaze.lerp(look.limit_length(4), 1.0 - exp(-delta * 7))
+	gaze = gaze.lerp(look.limit_length(4), 1.0 - exp(-delta * 7)) if state.animations else Vector2.ZERO
 	facing = lerpf(facing, director.direction * 3.0 if walking and director != null else 0.0, 1.0 - exp(-delta * 8))
 	if state.activity == "play" and previous_activity != "play":
 		ball = Vector2(-85, 10)

@@ -109,6 +109,10 @@ func _run() -> void:
 	app._process(1)
 	check(app.pet.energy == energy_before and app.room_ui.settings.paused.button_pressed, "pause setting synchronizes UI and simulation")
 	app._setting("paused",false)
+	app._setting("antics",false)
+	app._process(0.01)
+	check(app.creature.look == Vector2.ZERO, "disabling contextual antics disables cursor gaze")
+	app._setting("antics",true)
 	if app.tray_available:
 		app._hide_to_tray()
 		check(app.hidden_to_tray and root.mode == Window.MODE_MINIMIZED, "native tray minimizes window")

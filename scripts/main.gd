@@ -224,9 +224,10 @@ func _process(delta: float) -> void:
 		return
 	if pressed:
 		_drag_to(DisplayServer.mouse_get_position())
-	var pointer := get_viewport().get_mouse_position()-creature.position
+	# Native coordinates remain current after the pointer leaves our window.
+	var pointer := Vector2(DisplayServer.mouse_get_position()-get_window().position)/actual_scale-creature.position
 	creature.pointer = pointer.clamp(Vector2(-98,-65),Vector2(98,42))
-	creature.look = pointer / 32.0
+	creature.look = pointer / 32.0 if pet.antics else Vector2.ZERO
 	var near := pointer.length() < 100
 	if near and not cursor_near and pet.antics:
 		director.react("cursor",pet)

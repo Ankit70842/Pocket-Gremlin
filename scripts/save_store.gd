@@ -91,6 +91,12 @@ func save(pet: RefCounted) -> bool:
 	if FileAccess.file_exists(path) and _future_version(path):
 		last_error = "This save was created by a newer Pocket Gremlin. It was left untouched."
 		return false
+	var previous := _read(path)
+	if previous.get("version") == 1 and not FileAccess.file_exists(path+".v1-backup"):
+		var migration_error := DirAccess.copy_absolute(ProjectSettings.globalize_path(path),ProjectSettings.globalize_path(path+".v1-backup"))
+		if migration_error != OK:
+			last_error = "Could not preserve the original v1 save: " + error_string(migration_error)
+			return false
 	var data := {"version": VERSION}
 	for key in ["fullness", "energy", "joy", "friendship", "focus_sessions", "sleeping", "reduced_motion", "always_on_top", "room_mode", "accessory", "focus_duration", "focus_left", "affection", "experience", "memory", "unlocked", "muted", "volume", "antics", "wandering", "animations", "click_through", "movement_speed", "ui_scale", "focus_minutes", "break_minutes", "focused_seconds", "break_sessions", "focus_phase", "paused"]:
 		data[key] = pet.get(key)
@@ -108,7 +114,7 @@ func save(pet: RefCounted) -> bool:
 		last_error = "Could not finish save: " + error_string(write_error)
 		return false
 	# Keep the previous valid save; never overwrite a good backup with damaged JSON.
-	if not _read(path).is_empty():
+	if not previous.is_empty():
 		var backup_error := DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".bak"))
 		if backup_error != OK:
 			last_error = "Could not back up save: " + error_string(backup_error)

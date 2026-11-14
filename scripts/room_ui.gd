@@ -224,3 +224,4 @@ func refresh_outfits() -> void:
 			next = "Next: %s · %d XP to go. Magic idle at 60 XP." % [item,app.pet.REWARDS[item]-app.pet.experience]
 			break
 	reward_label.text = next
+	reward_label.tooltip_text = "%d visits · %d pets · %d meals · %d games · %d toy hits" % [app.pet.memory.visits,app.pet.memory.pets,app.pet.memory.meals,app.pet.memory.games,app.pet.memory.toy_hits]
