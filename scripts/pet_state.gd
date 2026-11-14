@@ -3,6 +3,11 @@ extends RefCounted
 ## Pure companion simulation. Nothing here depends on a window or wall clock.
 
 signal focus_completed
+signal break_completed
+signal reward_unlocked(item: String)
+
+const FOODS := {"cookie": [25.0, 8.0], "berries": [18.0, 6.0], "soup": [32.0, 4.0], "broccoli": [20.0, -2.0]}
+const REWARDS := {"none": 0, "sprout": 0, "party": 0, "bow": 0, "scarf": 30, "crown": 90, "cape": 160}
 
 var fullness: float = 75.0
 var energy: float = 85.0
@@ -21,15 +26,39 @@ var always_on_top: bool = true
 var room_mode: bool = false
 var window_position := Vector2i(-1, -1)
 var pet_cooldown: float = 0.0
+var affection: float = 30.0
+var experience: int = 0
+var memory: Dictionary = {"pets": 0, "meals": 0, "games": 0, "visits": 0, "toy_hits": 0}
+var unlocked: Array = ["none", "sprout", "party", "bow"]
+var food: String = "cookie"
+var toy: String = "ball"
+var game_cooldown: float = 0.0
+var toy_cooldown: float = 0.0
+var focus_phase: String = "focus"
+var focus_minutes: int = 25
+var break_minutes: int = 5
+var focused_seconds: float = 0.0
+var break_sessions: int = 0
+var antics: bool = true
+var wandering: bool = true
+var animations: bool = true
+var click_through: bool = true
+var movement_speed: float = 28.0
+var ui_scale: float = 1.0
+var muted: bool = true
+var volume: float = 0.35
+var paused: bool = false
 
 
 func tick(delta: float) -> void:
-	if delta <= 0.0 or not is_finite(delta):
+	if delta <= 0.0 or not is_finite(delta) or paused:
 		return
 	fullness = clampf(fullness - delta * 0.018, 0.0, 100.0)
 	joy = clampf(joy - delta * 0.012, 0.0, 100.0)
 	energy = clampf(energy + delta * (0.8 if sleeping else -0.025), 0.0, 100.0)
 	pet_cooldown = maxf(0.0, pet_cooldown - delta)
+	game_cooldown = maxf(0.0, game_cooldown - delta)
+	toy_cooldown = maxf(0.0, toy_cooldown - delta)
 	activity_left = maxf(0.0, activity_left - delta)
 	if activity_left == 0.0:
 		activity = "sleep" if sleeping else "idle"
@@ -37,12 +66,19 @@ func tick(delta: float) -> void:
 		sleeping = true
 		activity = "sleep"
 	if focus_left > 0.0 and not focus_paused:
+		if focus_phase == "focus":
+			focused_seconds += minf(delta, focus_left)
 		focus_left = maxf(0.0, focus_left - delta)
 		if focus_left == 0.0:
-			focus_sessions += 1
-			friendship += 5
-			joy = minf(100.0, joy + 15.0)
-			focus_completed.emit()
+			if focus_phase == "focus":
+				focus_sessions += 1
+				friendship += 5
+				gain_experience(8)
+				joy = minf(100.0, joy + 15.0)
+				focus_completed.emit()
+			else:
+				break_sessions += 1
+				break_completed.emit()
 
 
 func pet() -> bool:
@@ -51,30 +87,42 @@ func pet() -> bool:
 	wake()
 	joy = minf(100.0, joy + 8.0)
 	friendship += 1
+	affection = minf(100.0, affection + 3.0)
+	memory["pets"] += 1
+	gain_experience(2)
 	pet_cooldown = 3.0
 	perform("love", 2.0)
 	return true
 
 
-func feed() -> bool:
-	if fullness > 90.0:
+func feed(kind: String = "cookie") -> bool:
+	if fullness > 90.0 or kind not in FOODS:
 		return false
 	wake()
-	fullness = minf(100.0, fullness + 25.0)
-	joy = minf(100.0, joy + 5.0)
+	food = kind
+	fullness = minf(100.0, fullness + FOODS[kind][0])
+	joy = clampf(joy + FOODS[kind][1], 0.0, 100.0)
+	if kind == "soup":
+		energy = minf(100.0, energy + 5.0)
 	friendship += 2
+	memory["meals"] += 1
+	gain_experience(4)
 	perform("eat", 3.0)
 	return true
 
 
-func play() -> bool:
-	if energy < 15.0:
+func play(kind: String = "ball") -> bool:
+	if energy < 15.0 or game_cooldown > 0.0 or kind not in ["ball", "feather", "box"]:
 		return false
 	wake()
 	energy = maxf(0.0, energy - 8.0)
 	joy = minf(100.0, joy + 15.0)
 	friendship += 2
-	perform("play", 6.0)
+	toy = kind
+	game_cooldown = 5.0
+	memory["games"] += 1
+	gain_experience(4)
+	perform("play", 20.0)
 	return true
 
 
@@ -98,12 +146,14 @@ func toggle_sleep() -> void:
 
 
 func start_focus(minutes: int) -> void:
-	if minutes not in [1, 15, 25, 45]:
+	if minutes < 1 or minutes > 180 or focus_left > 0.0:
 		return
 	wake()
 	focus_duration = minutes * 60.0
 	focus_left = focus_duration
 	focus_paused = false
+	focus_phase = "focus"
+	focus_minutes = minutes
 
 
 func cancel_focus() -> void:
@@ -132,3 +182,48 @@ func bond() -> String:
 	if friendship >= 15:
 		return "Certified snack provider"
 	return "Getting acquainted"
+
+
+func gain_experience(amount: int) -> void:
+	experience = mini(1000000, experience + maxi(0, amount))
+	for item in REWARDS:
+		if experience >= REWARDS[item] and item not in unlocked:
+			unlocked.append(item)
+			reward_unlocked.emit(item)
+
+
+func level() -> int:
+	return 1 + int(sqrt(experience / 20.0))
+
+
+func equip(item: String) -> bool:
+	if item not in unlocked or item not in REWARDS:
+		return false
+	accessory = item
+	return true
+
+
+func bat_toy() -> bool:
+	if activity != "play" or sleeping or toy_cooldown > 0.0:
+		return false
+	toy_cooldown = 0.8
+	memory["toy_hits"] += 1
+	joy = minf(100.0, joy + 2.0)
+	gain_experience(1)
+	return true
+
+
+func start_break() -> bool:
+	if focus_left > 0.0:
+		return false
+	focus_phase = "break"
+	focus_duration = clampi(break_minutes, 1, 60) * 60.0
+	focus_left = focus_duration
+	focus_paused = false
+	return true
+
+
+func reset_timer() -> void:
+	if focus_duration > 0.0:
+		focus_left = focus_duration
+		focus_paused = true

@@ -2,7 +2,7 @@ extends RefCounted
 ## Versioned, validated JSON; write a temporary file before replacing the save.
 
 const State = preload("res://scripts/pet_state.gd")
-const VERSION := 1
+const VERSION := 2
 var path: String
 var status: String = "new"
 var last_error: String = ""
@@ -22,7 +22,9 @@ func _read(candidate: String) -> Dictionary:
 	if parser.parse(file.get_as_text()) != OK:
 		return {}
 	var data = parser.data
-	if not data is Dictionary or data.get("version") != VERSION:
+	if not data is Dictionary:
+		return {}
+	if data.get("version") != 1 and data.get("version") != VERSION:
 		return {}
 	return data
 
@@ -35,24 +37,40 @@ func load_into(pet: RefCounted) -> void:
 		status = "recovered" if not data.is_empty() else ("damaged" if FileAccess.file_exists(path) else "new")
 	if data.is_empty():
 		return
-	for key in ["fullness", "energy", "joy"]:
+	for key in ["fullness", "energy", "joy", "affection"]:
 		pet.set(key, _number(data, key, pet.get(key), 0.0, 100.0))
-	for key in ["friendship", "focus_sessions"]:
+	for key in ["friendship", "focus_sessions", "experience", "break_sessions"]:
 		pet.set(key, int(_number(data, key, pet.get(key), 0.0, 1000000.0)))
-	for key in ["sleeping", "reduced_motion", "always_on_top", "room_mode"]:
+	for key in ["sleeping", "reduced_motion", "always_on_top", "room_mode", "muted", "antics", "wandering", "animations", "click_through"]:
 		if data.get(key) is bool:
 			pet.set(key, data[key])
-	if data.get("accessory") in ["none", "sprout", "party", "bow"]:
+	if data.get("version") == 1:
+		pet.experience = mini(1000000, pet.friendship * 3)
+	if data.get("unlocked") is Array:
+		for item in data["unlocked"]:
+			if item is String and item in State.REWARDS and item not in pet.unlocked:
+				pet.unlocked.append(item)
+	# Derive earned rewards even if a save omitted the unlocked list.
+	pet.gain_experience(0)
+	if data.get("accessory") in pet.unlocked:
 		pet.accessory = data["accessory"]
 	var position = data.get("position")
 	if position is Array and position.size() == 2:
 		if _finite_number(position[0]) and _finite_number(position[1]):
 			pet.window_position = Vector2i(clampi(int(position[0]), -100000, 100000), clampi(int(position[1]), -100000, 100000))
-	pet.focus_duration = _number(data, "focus_duration", 0.0, 0.0, 2700.0)
+	pet.focus_duration = _number(data, "focus_duration", 0.0, 0.0, 10800.0)
 	pet.focus_left = _number(data, "focus_left", 0.0, 0.0, pet.focus_duration)
 	# A restart never silently consumes focus time while the app was closed.
 	pet.focus_paused = pet.focus_left > 0.0
 	pet.activity = "sleep" if pet.sleeping else "idle"
+	for key in ["movement_speed", "ui_scale", "volume", "focused_seconds", "focus_minutes", "break_minutes"]:
+		var limits: Array = {"movement_speed": [0.0,80.0], "ui_scale": [0.65,2.0], "volume": [0.0,1.0], "focused_seconds": [0.0,100000000.0], "focus_minutes": [1.0,180.0], "break_minutes": [1.0,60.0]}[key]
+		pet.set(key, _number(data, key, pet.get(key), limits[0], limits[1]))
+	if data.get("focus_phase") in ["focus", "break"]:
+		pet.focus_phase = data["focus_phase"]
+	if data.get("memory") is Dictionary:
+		for key in pet.memory:
+			pet.memory[key] = int(_number(data["memory"], key, 0.0, 0.0, 1000000.0))
 
 
 func _finite_number(value: Variant) -> bool:
@@ -66,8 +84,12 @@ func _number(data: Dictionary, key: String, fallback: float, low: float, high: f
 
 func save(pet: RefCounted) -> bool:
 	last_error = ""
+	# A future-version save belongs to a newer application. Never replace it.
+	if FileAccess.file_exists(path) and _future_version(path):
+		last_error = "This save was created by a newer Pocket Gremlin. It was left untouched."
+		return false
 	var data := {"version": VERSION}
-	for key in ["fullness", "energy", "joy", "friendship", "focus_sessions", "sleeping", "reduced_motion", "always_on_top", "room_mode", "accessory", "focus_duration", "focus_left"]:
+	for key in ["fullness", "energy", "joy", "friendship", "focus_sessions", "sleeping", "reduced_motion", "always_on_top", "room_mode", "accessory", "focus_duration", "focus_left", "affection", "experience", "memory", "unlocked", "muted", "volume", "antics", "wandering", "animations", "click_through", "movement_speed", "ui_scale", "focus_minutes", "break_minutes", "focused_seconds", "break_sessions", "focus_phase"]:
 		data[key] = pet.get(key)
 	data["position"] = [pet.window_position.x, pet.window_position.y]
 	var temp := path + ".tmp"
@@ -93,3 +115,14 @@ func save(pet: RefCounted) -> bool:
 		last_error = "Could not replace save: " + error_string(result)
 		return false
 	return true
+
+
+func _future_version(candidate: String) -> bool:
+	var file := FileAccess.open(candidate, FileAccess.READ)
+	if file == null or file.get_length() > 65536:
+		return false
+	var parser := JSON.new()
+	if parser.parse(file.get_as_text()) != OK or not parser.data is Dictionary:
+		return false
+	var version = parser.data.get("version")
+	return _finite_number(version) and version > VERSION

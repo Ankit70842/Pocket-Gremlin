@@ -36,7 +36,7 @@ func _initialize() -> void:
 	check(pet.focus_sessions == 1, "focus completion counted once")
 	pet.tick(61.0)
 	check(pet.focus_sessions == 1, "completion not repeated")
-	pet.start_focus(2)
+	pet.start_focus(0)
 	check(pet.focus_left == 0.0, "unsupported duration rejected")
 	pet.start_focus(15)
 	pet.cancel_focus()
