@@ -24,7 +24,7 @@ func _read(candidate: String) -> Dictionary:
 	var data = parser.data
 	if not data is Dictionary:
 		return {}
-	if data.get("version") != 1 and data.get("version") != VERSION:
+	if not _finite_number(data.get("version")) or (data.get("version") != 1 and data.get("version") != VERSION):
 		return {}
 	return data
 
@@ -41,7 +41,7 @@ func load_into(pet: RefCounted) -> void:
 		pet.set(key, _number(data, key, pet.get(key), 0.0, 100.0))
 	for key in ["friendship", "focus_sessions", "experience", "break_sessions"]:
 		pet.set(key, int(_number(data, key, pet.get(key), 0.0, 1000000.0)))
-	for key in ["sleeping", "reduced_motion", "always_on_top", "room_mode", "muted", "antics", "wandering", "animations", "click_through"]:
+	for key in ["sleeping", "reduced_motion", "always_on_top", "room_mode", "muted", "antics", "wandering", "animations", "click_through", "paused"]:
 		if data.get(key) is bool:
 			pet.set(key, data[key])
 	if data.get("version") == 1:
@@ -68,6 +68,9 @@ func load_into(pet: RefCounted) -> void:
 		pet.set(key, _number(data, key, pet.get(key), limits[0], limits[1]))
 	if data.get("focus_phase") in ["focus", "break"]:
 		pet.focus_phase = data["focus_phase"]
+	if pet.focus_phase == "break":
+		pet.focus_duration = minf(pet.focus_duration,3600.0)
+		pet.focus_left = minf(pet.focus_left,pet.focus_duration)
 	if data.get("memory") is Dictionary:
 		for key in pet.memory:
 			pet.memory[key] = int(_number(data["memory"], key, 0.0, 0.0, 1000000.0))
@@ -89,7 +92,7 @@ func save(pet: RefCounted) -> bool:
 		last_error = "This save was created by a newer Pocket Gremlin. It was left untouched."
 		return false
 	var data := {"version": VERSION}
-	for key in ["fullness", "energy", "joy", "friendship", "focus_sessions", "sleeping", "reduced_motion", "always_on_top", "room_mode", "accessory", "focus_duration", "focus_left", "affection", "experience", "memory", "unlocked", "muted", "volume", "antics", "wandering", "animations", "click_through", "movement_speed", "ui_scale", "focus_minutes", "break_minutes", "focused_seconds", "break_sessions", "focus_phase"]:
+	for key in ["fullness", "energy", "joy", "friendship", "focus_sessions", "sleeping", "reduced_motion", "always_on_top", "room_mode", "accessory", "focus_duration", "focus_left", "affection", "experience", "memory", "unlocked", "muted", "volume", "antics", "wandering", "animations", "click_through", "movement_speed", "ui_scale", "focus_minutes", "break_minutes", "focused_seconds", "break_sessions", "focus_phase", "paused"]:
 		data[key] = pet.get(key)
 	data["position"] = [pet.window_position.x, pet.window_position.y]
 	var temp := path + ".tmp"

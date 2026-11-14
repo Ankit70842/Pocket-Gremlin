@@ -47,6 +47,8 @@ func _process(delta: float) -> void:
 		"fidget": target_offset.x = sin(time * 10) * 2 * motion
 	if state.activity == "play" and state.toy == "box":
 		target_offset.y += (20 + sin(elapsed * 1.7) * 12) * motion
+	if state.reduced_motion and not state.sleeping and pose != "drag":
+		target_scale = Vector2.ONE.lerp(target_scale,0.18)
 	body_scale = body_scale.lerp(target_scale, 1.0 - exp(-delta * 10))
 	body_offset = body_offset.lerp(target_offset, 1.0 - exp(-delta * 12))
 	gaze = gaze.lerp(look.limit_length(4), 1.0 - exp(-delta * 7))

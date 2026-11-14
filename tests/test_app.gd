@@ -64,11 +64,16 @@ func _run() -> void:
 	app._say("Oh. You live here too?", 30.0)
 	if "--capture" in OS.get_cmdline_user_args():
 		await _capture("room")
+		app.room_ui.tabs.current_tab = 1
+		await _capture("focus")
+		app.room_ui.tabs.current_tab = 2
+		await _capture("settings")
+		app.room_ui.tabs.current_tab = 0
 	app._toggle_room()
 	await process_frame
-	check(root.size == Vector2i(240, 290) and not room.visible, "desktop mode hides room and resizes")
+	check(root.size == Vector2i(240, 320) and not room.visible, "desktop mode hides room and resizes")
 	check(not root.mouse_passthrough_polygon.is_empty(), "desktop input area follows companion footprint")
-	press.position = Vector2(120, 246)
+	press.position = Vector2(120, 294)
 	app._input(press)
 	check(not app.pressed, "room button is excluded from creature hit area")
 	app.idle_time = 1000.0
@@ -97,7 +102,7 @@ func _run() -> void:
 	app._setting("click_through",false)
 	check(root.mouse_passthrough_polygon.is_empty(), "click-through can be disabled")
 	app._setting("ui_scale",0.8)
-	check(root.size == Vector2i(192,232), "UI scale resizes native window")
+	check(root.size == Vector2i(192,256), "UI scale resizes native window")
 	app._setting("ui_scale",1.0)
 	app._setting("paused",true)
 	var energy_before: float = app.pet.energy
@@ -106,7 +111,7 @@ func _run() -> void:
 	app._setting("paused",false)
 	if app.tray_available:
 		app._hide_to_tray()
-		check(app.hidden_to_tray and not root.visible, "native tray hide removes window")
+		check(app.hidden_to_tray and root.mode == Window.MODE_MINIMIZED, "native tray minimizes window")
 		app._restore_from_tray()
 		check(not app.hidden_to_tray and root.visible and app.room_open, "tray restore brings back room")
 	var before_reset: int = app.pet.friendship

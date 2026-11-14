@@ -41,6 +41,7 @@ var save_warning_shown := false
 var move_remainder := 0.0
 var cursor_near := false
 var actual_scale := 1.0
+var last_activity := ""
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -148,7 +149,7 @@ func _build_ui() -> void:
 	_refresh()
 
 func _layout() -> void:
-	var logical := Vector2i(420,700) if room_open else Vector2i(240,290)
+	var logical := Vector2i(420,700) if room_open else Vector2i(240,320)
 	var areas: Array[Rect2i] = desktop.monitor_rects()
 	var area: Rect2i = desktop.area_for(get_window().position,get_window().size,areas)
 	var dpi := 1.0
@@ -160,11 +161,11 @@ func _layout() -> void:
 	get_window().size = Vector2i(Vector2(logical)*actual_scale)
 	ui.size = Vector2(logical)
 	ui.get_node("Room").visible = room_open
-	creature.position = Vector2(210,235) if room_open else Vector2(120,174)
+	creature.position = Vector2(210,235) if room_open else Vector2(120,194)
 	speech.position = Vector2(60,78) if room_open else Vector2(8,8)
 	speech.size = Vector2(300,54) if room_open else Vector2(224,54)
 	var button: Button = ui.get_node("RoomButton")
-	button.position = Vector2(256,27) if room_open else Vector2(36,248)
+	button.position = Vector2(256,27) if room_open else Vector2(36,278)
 	button.size = Vector2(140,32) if room_open else Vector2(168,32)
 	button.text = "To desktop ↗" if room_open else "Open room ↗"
 	_clamp_window()
@@ -173,7 +174,7 @@ func _layout() -> void:
 
 func _draw() -> void:
 	if room_open or pet.room_mode:
-		draw_style_box(_style(Color("13221f"),24),Rect2(Vector2.ZERO,Vector2(420,700) if room_open else Vector2(240,290)))
+		draw_style_box(_style(Color("13221f"),24),Rect2(Vector2.ZERO,Vector2(420,700) if room_open else Vector2(240,320)))
 		if room_open:
 			draw_string(ThemeDB.fallback_font,Vector2(26,37),"POCKET GREMLIN",HORIZONTAL_ALIGNMENT_LEFT,-1,17,MINT)
 			draw_string(ThemeDB.fallback_font,Vector2(26,58),"small roommate. big feelings.",HORIZONTAL_ALIGNMENT_LEFT,-1,12,MUTED)
@@ -239,6 +240,9 @@ func _process(delta: float) -> void:
 	if speech.visible != show_message:
 		speech.visible = show_message
 		_update_mouse_region()
+	if pet.activity != last_activity:
+		last_activity = pet.activity
+		_update_mouse_region()
 	_wander(delta)
 	refresh_in -= delta
 	if refresh_in <= 0:
@@ -259,9 +263,11 @@ func _update_mouse_region() -> void:
 		get_window().mouse_passthrough_polygon = PackedVector2Array()
 		return
 	# A single connected outline includes all VFX/toys. Windows clips outside it.
-	var points := PackedVector2Array([Vector2(4,68),Vector2(236,68),Vector2(236,242),Vector2(205,242),Vector2(205,283),Vector2(34,283),Vector2(34,242),Vector2(4,242)])
+	var left := 4.0 if pet.activity == "play" else 26.0
+	var right := 236.0 if pet.activity == "play" else 214.0
+	var points := PackedVector2Array([Vector2(82,62),Vector2(158,62),Vector2(right,110),Vector2(right,274),Vector2(205,274),Vector2(205,313),Vector2(34,313),Vector2(34,274),Vector2(left,274),Vector2(left,110)])
 	if speech.visible:
-		points = PackedVector2Array([Vector2(4,4),Vector2(236,4),Vector2(236,242),Vector2(205,242),Vector2(205,283),Vector2(34,283),Vector2(34,242),Vector2(4,242)])
+		points = PackedVector2Array([Vector2(4,4),Vector2(236,4),Vector2(236,62),Vector2(158,62),Vector2(right,110),Vector2(right,274),Vector2(205,274),Vector2(205,313),Vector2(34,313),Vector2(34,274),Vector2(left,274),Vector2(left,110),Vector2(82,62),Vector2(4,62)])
 	for index in range(points.size()):
 		points[index] *= actual_scale
 	get_window().mouse_passthrough_polygon = points
@@ -384,6 +390,8 @@ func _setting(key: String, value: Variant) -> void:
 		room_ui.settings[key].set_pressed_no_signal(value)
 	if key in ["paused","muted"] and (pet.paused or pet.muted):
 		sound.player.stop()
+	if key == "volume":
+		sound.player.volume_db = linear_to_db(maxf(0.0001,pet.volume))
 	_refresh()
 
 func _start_focus(minutes: int) -> void:
@@ -433,13 +441,14 @@ func _hide_to_tray() -> void:
 	hidden_to_tray = true
 	creature.set_process(false)
 	_save()
-	get_window().hide()
+	# Godot's main Window cannot be hidden. Minimize it and restore via the native
+	# tray; retain the taskbar entry as a reliable fallback instead of Win32 hooks.
+	get_window().mode = Window.MODE_MINIMIZED
 
 func _restore_from_tray() -> void:
 	hidden_to_tray = false
 	room_open = true
 	get_window().mode = Window.MODE_WINDOWED
-	get_window().show()
 	creature.set_process(true)
 	_layout()
 	get_window().grab_focus()
