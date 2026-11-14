@@ -326,7 +326,7 @@ func _build_preferences() -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation",5)
 	scroll.add_child(list)
-	for pair in [["Always on top","always_on_top"],["Click through empty space","click_through"],["Wander around","wandering"],["Little spontaneous antics","antics"],["Thought bubbles","speech_enabled"],["Animate character","animations"],["Reduce motion","reduced_motion"],["Solid backdrop","room_mode"],["Pause pet and timer","paused"],["Mute sound","muted"]]:
+	for pair in [["Chill mode · no care demands","chill_mode"],["Always on top","always_on_top"],["Click through empty space","click_through"],["Wander around","wandering"],["Little spontaneous antics","antics"],["Thought bubbles","speech_enabled"],["Animate character","animations"],["Reduce motion","reduced_motion"],["Solid backdrop","room_mode"],["Pause pet and timer","paused"],["Mute sound","muted"]]:
 		_toggle(list,pair[0],pair[1])
 	for key in ["volume","movement_speed","ui_scale"]:
 		var row := _row(list)

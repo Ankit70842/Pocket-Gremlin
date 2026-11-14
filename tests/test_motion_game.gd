@@ -41,5 +41,14 @@ func _initialize() -> void:
 	game.tick(31)
 	pet.start_focus(1)
 	check(not game.start(),"mini-game cannot interrupt focus")
+	pet.cancel_focus()
+	pet.game_cooldown = 0
+	pet.energy = 20
+	check(not game.start(),"mini-game reserves enough energy to stay awake")
+	pet.energy = 85
+	game.restart_in = 0
+	check(game.start(),"new round starts after rest")
+	game.cancel()
+	check(not game.active and game.remaining == 0,"round cancellation leaves no active targets")
 	print("Motion/game tests: %s (%d checks)" % ["PASS" if failures == 0 else "FAIL",checks])
 	quit(1 if failures else 0)

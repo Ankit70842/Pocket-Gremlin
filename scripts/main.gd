@@ -219,7 +219,7 @@ func _process(delta: float) -> void:
 	if save_elapsed >= 30:
 		save_elapsed = 0
 		_save()
-	Engine.max_fps = 5 if hidden_to_tray or pet.paused else (15 if pet.sleeping or pet.focus_left > 0 else 30)
+	Engine.max_fps = 5 if hidden_to_tray else (30 if interface.busy() or interface.timer.visible else (5 if pet.paused else (15 if pet.sleeping or pet.focus_left > 0 else 30)))
 	if hidden_to_tray: return
 	if get_window().mode == Window.MODE_MINIMIZED and tray_available:
 		_hide_to_tray()
@@ -277,17 +277,27 @@ func _update_mouse_region() -> void:
 		return
 	var points := PackedVector2Array()
 	for point in creature.current_outline: points.append(creature.position+point+creature.body_offset)
+	if creature.blend > 0:
+		var previous_scale: float = [0.72,0.79,0.86][creature.previous_stage]
+		for point in creature.Atlas.outline(creature.previous_stage,creature.previous_frame,previous_scale,creature.facing < 0):
+			points.append(creature.position+point+creature.body_offset)
 	# Include layers outside the body: hat, shadow, active toy and transient thought.
 	if pet.accessory not in ["none","bow","scarf","cape"]:
 		var data: Dictionary = creature.Atlas.frame_data(pet.stage,creature.frame_index)
-		var anchor: Vector2 = Vector2(data.head[0]-128,data.head[1]-data.baseline)*creature.model_scale()+creature.position
+		var anchor: Vector2 = Vector2(data.head[0]-128,data.head[1]-data.baseline)*creature.model_scale()
+		if creature.facing < 0: anchor.x *= -1
+		anchor += creature.position
 		for corner in [Vector2(-30,-42),Vector2(30,-42),Vector2(30,6),Vector2(-30,6)]: points.append(anchor+corner)
 	for point in [Vector2(-61,-4),Vector2(61,-4),Vector2(61,9),Vector2(-61,9)]: points.append(creature.position+point)
+	if pet.accessory == "cape":
+		for point in [Vector2(-70,-80),Vector2(70,-80),Vector2(70,3),Vector2(-70,3)]: points.append(creature.position+point)
 	if pet.activity == "play" or game.active:
 		for point in [Vector2(-122,-173),Vector2(122,-173),Vector2(122,15),Vector2(-122,15)]: points.append(creature.position+point)
 	if speech != null and speech.visible:
 		for point in [Vector2(4,0),Vector2(256,0),Vector2(256,51),Vector2(4,51)]: points.append(point)
 	var hull := Geometry2D.convex_hull(points)
+	var expanded := Geometry2D.offset_polygon(hull,2.0)
+	if not expanded.is_empty(): hull = expanded[0]
 	for index in range(hull.size()): hull[index] *= actual_scale
 	get_window().mouse_passthrough_polygon = hull
 
@@ -323,7 +333,7 @@ func _refresh() -> void:
 		_update_mouse_region()
 
 func _say(message: String, duration: float = 4.0) -> void:
-	if speech == null or not pet.speech_enabled: return
+	if speech == null or not pet.speech_enabled or pet.chill_mode: return
 	speech.text = message
 	message_time = duration
 	speech.visible = not hidden_to_tray
@@ -365,6 +375,7 @@ func _start_game() -> void:
 
 func _sleep() -> void:
 	if pet.paused: return
+	game.cancel()
 	pet.toggle_sleep()
 	if not pet.sleeping: director.react("wake",pet)
 	sound.cue("sleep",pet)
@@ -387,6 +398,7 @@ func _setting(key: String, value: Variant) -> void:
 	if key == "ui_scale": _layout()
 	if key in ["room_mode","click_through"]: _update_mouse_region(); queue_redraw()
 	if key == "speech_enabled" and not value: speech.hide(); message_time = 0; _update_mouse_region()
+	if key == "chill_mode" and value: speech.hide(); message_time = 0; _update_mouse_region()
 	if key in ["muted","paused"] and value: sound.player.stop()
 	if key == "volume": sound.player.volume_db = linear_to_db(maxf(0.0001,pet.volume))
 	creature.queue_redraw()
@@ -394,6 +406,7 @@ func _setting(key: String, value: Variant) -> void:
 
 func _start_focus(minutes: int) -> void:
 	if pet.focus_left > 0: _say("Stop our current session first."); return
+	game.cancel()
 	pet.start_focus(minutes)
 	_say("You focus. I'll keep a little company.",4)
 	_save()
@@ -463,7 +476,7 @@ func _reset_progress() -> void:
 			_say("Couldn't preserve a backup. Reset cancelled.")
 			return
 	var fresh = State.new()
-	for key in ["muted","volume","antics","wandering","animations","reduced_motion","click_through","movement_speed","ui_scale","always_on_top","room_mode","focus_minutes","break_minutes","paused","speech_enabled"]:
+	for key in ["muted","volume","antics","wandering","animations","reduced_motion","click_through","movement_speed","ui_scale","always_on_top","room_mode","focus_minutes","break_minutes","paused","speech_enabled","chill_mode"]:
 		fresh.set(key,pet.get(key))
 	fresh.window_position = get_window().position
 	if not store.save(fresh): _say("Couldn't save a fresh start. Progress was kept."); return

@@ -47,5 +47,15 @@ func _initialize() -> void:
 	check(pet.fullness == before, "invalid elapsed time ignored")
 	pet.tick(100000.0)
 	check(pet.fullness >= 0.0 and pet.joy >= 0.0, "needs stay nonnegative")
+	var relaxed = State.new()
+	relaxed.chill_mode = true
+	var original_fullness: float = relaxed.fullness
+	var original_joy: float = relaxed.joy
+	relaxed.tick(600)
+	check(relaxed.fullness == original_fullness and relaxed.joy == original_joy, "chill mode preserves care needs")
+	check(relaxed.energy < 85, "chill retains natural energy and sleep rhythm")
+	relaxed.chill_mode = false
+	relaxed.tick(10)
+	check(relaxed.fullness < original_fullness, "normal care remains available")
 	print("State tests: %s (%d checks)" % ["PASS" if failures == 0 else "FAIL", checks])
 	quit(1 if failures else 0)

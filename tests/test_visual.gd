@@ -50,6 +50,7 @@ func _run() -> void:
 	sample.state.tick(1)
 	sample.state.toy = "box"
 	check(sample.hit_toy(Vector2(30,-25)), "box responds to taps")
+	check(sample._pose() == "surprised", "box tap has a visible expression reaction")
 	var audio = Sound.new()
 	root.add_child(audio)
 	check(audio.sounds.size() == 6, "six synthesized sound cues prepared")

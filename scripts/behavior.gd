@@ -82,7 +82,9 @@ func tick(delta: float, pet: RefCounted, room: bool = false, cursor_near: bool =
 		pet.toggle_sleep()
 		enter("sleep", "sleepy", 0)
 		return
-	if pet.fullness < 25:
+	if pet.chill_mode:
+		emotion = "happy"
+	elif pet.fullness < 25:
 		emotion = "bored"
 	elif pet.energy < 30:
 		emotion = "sleepy"
@@ -106,7 +108,7 @@ func tick(delta: float, pet: RefCounted, room: bool = false, cursor_near: bool =
 	last_idle = next
 	direction = -1.0 if rng.randf() < 0.5 else 1.0
 	enter(next, "curious" if next in ["look", "magic"] else emotion, rng.randf_range(1.6, 3.5))
-	if speech_cooldown <= 0 and rng.randf() < 0.35:
+	if not pet.chill_mode and speech_cooldown <= 0 and rng.randf() < 0.35:
 		var lines := ["Checking for imaginary crumbs.", "A tiny stretch. A huge achievement.", "My schedule has a snack-shaped hole.", "You are my favorite furniture-adjacent person."]
 		thought.emit(lines[rng.randi_range(0, lines.size()-1)])
 		speech_cooldown = rng.randf_range(90.0, 160.0)

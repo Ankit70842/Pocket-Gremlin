@@ -53,6 +53,7 @@ var stage: int = 0
 var highest_stage: int = 0
 var color_variant: String = "original"
 var speech_enabled: bool = true
+var chill_mode: bool = false
 var shared_seconds: float = 0.0
 var shared_credits: int = 0
 var best_game_score: int = 0
@@ -68,8 +69,10 @@ func tick(delta: float) -> void:
 		friendship += credits-shared_credits
 		gain_experience((credits-shared_credits)*2)
 		shared_credits = credits
-	fullness = clampf(fullness - delta * 0.018, 0.0, 100.0)
-	joy = clampf(joy - delta * 0.012, 0.0, 100.0)
+	# Chill preserves care progress without requiring feeding or attention.
+	if not chill_mode:
+		fullness = clampf(fullness - delta * 0.018, 0.0, 100.0)
+		joy = clampf(joy - delta * 0.012, 0.0, 100.0)
 	energy = clampf(energy + delta * (0.8 if sleeping else -0.025), 0.0, 100.0)
 	pet_cooldown = maxf(0.0, pet_cooldown - delta)
 	game_cooldown = maxf(0.0, game_cooldown - delta)

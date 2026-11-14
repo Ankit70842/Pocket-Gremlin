@@ -25,6 +25,8 @@ var previous_stage := 0
 var blend := 0.0
 var redraw_in := 0.0
 var current_outline := PackedVector2Array()
+var last_mask_offset := Vector2.ZERO
+var toy_reaction := 0.0
 signal silhouette_changed
 
 func _ready() -> void:
@@ -33,6 +35,9 @@ func _ready() -> void:
 
 func _pose() -> String:
 	if state.sleeping: return "sleep"
+	if toy_reaction > 0 and state.activity == "play":
+		if state.toy == "box": return "surprised"
+		if state.toy == "feather": return "celebrate"
 	if running: return "run"
 	if walking: return "walk"
 	return director.pose if director != null else state.activity
@@ -42,6 +47,7 @@ func model_scale() -> float:
 
 func _process(delta: float) -> void:
 	if state == null or state.paused: return
+	toy_reaction = maxf(0,toy_reaction-delta)
 	var motion: float = 0.18 if state.reduced_motion else 1.0
 	if not state.animations: motion = 0
 	elapsed += delta if state.animations else 0
@@ -66,6 +72,9 @@ func _process(delta: float) -> void:
 	elif pose == "drag": target.x = sin(elapsed*5)*2*motion
 	elif pose in ["idle","sit","sleep"]: target.y = sin(elapsed*2)*0.9*motion
 	body_offset = body_offset.lerp(target,1-exp(-delta*15))
+	if body_offset.distance_squared_to(last_mask_offset) > 0.5:
+		last_mask_offset = body_offset
+		silhouette_changed.emit()
 	if walking or running:
 		var next_facing: float = movement_direction
 		if next_facing != facing:
@@ -101,9 +110,10 @@ func hit_toy(point: Vector2) -> bool:
 	if game != null and game.active:
 		return game.hit(point)
 	if state.activity != "play": return false
-	var hit: bool = point.distance_to(ball) < 26 if state.toy == "ball" else (point.distance_to(pointer) < 42 if state.toy == "feather" else Rect2(-64,-65,128,65).has_point(point))
+	var hit: bool = point.distance_to(ball) < 26 if state.toy == "ball" else (point.distance_to(pointer.clamp(Vector2(-95,-130),Vector2(95,-10))) < 30 if state.toy == "feather" else Rect2(-64,-65,128,65).has_point(point))
 	if hit and state.bat_toy():
 		ball_velocity = Vector2(130 if point.x < ball.x else -130,-195)
+		toy_reaction = 1.2
 		return true
 	return false
 

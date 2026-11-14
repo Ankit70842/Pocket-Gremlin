@@ -41,7 +41,7 @@ func load_into(pet: RefCounted) -> void:
 		pet.set(key, _number(data, key, pet.get(key), 0.0, 100.0))
 	for key in ["friendship", "focus_sessions", "experience", "break_sessions"]:
 		pet.set(key, int(_number(data, key, pet.get(key), 0.0, 1000000.0)))
-	for key in ["sleeping", "reduced_motion", "always_on_top", "room_mode", "muted", "antics", "wandering", "animations", "click_through", "paused", "speech_enabled"]:
+	for key in ["sleeping", "reduced_motion", "always_on_top", "room_mode", "muted", "antics", "wandering", "animations", "click_through", "paused", "speech_enabled", "chill_mode"]:
 		if data.get(key) is bool:
 			pet.set(key, data[key])
 	if data.get("version") == 1:
@@ -112,7 +112,7 @@ func save(pet: RefCounted) -> bool:
 	var data := {"version": VERSION}
 	for key in ["fullness", "energy", "joy", "friendship", "focus_sessions", "sleeping", "reduced_motion", "always_on_top", "room_mode", "accessory", "focus_duration", "focus_left", "affection", "experience", "memory", "unlocked", "muted", "volume", "antics", "wandering", "animations", "click_through", "movement_speed", "ui_scale", "focus_minutes", "break_minutes", "focused_seconds", "break_sessions", "focus_phase", "paused"]:
 		data[key] = pet.get(key)
-	for key in ["stage","highest_stage","color_variant","speech_enabled","shared_seconds","shared_credits","best_game_score"]:
+	for key in ["stage","highest_stage","color_variant","speech_enabled","chill_mode","shared_seconds","shared_credits","best_game_score"]:
 		data[key] = pet.get(key)
 	data["position"] = [pet.window_position.x, pet.window_position.y]
 	var temp := path + ".tmp"

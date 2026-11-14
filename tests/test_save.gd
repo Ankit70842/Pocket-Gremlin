@@ -27,6 +27,7 @@ func _initialize() -> void:
 	check(store.status == "new", "missing save starts fresh")
 	pet.friendship = 42
 	pet.accessory = "sprout"
+	pet.chill_mode = true
 	pet.window_position = Vector2i(-500, 250)
 	pet.start_focus(25)
 	pet.tick(10.0)
@@ -34,6 +35,7 @@ func _initialize() -> void:
 	var restored = State.new()
 	store.load_into(restored)
 	check(restored.friendship == 42 and restored.accessory == "sprout", "progress and outfit roundtrip")
+	check(restored.chill_mode, "chill preference roundtrips without resetting progress")
 	check(restored.window_position == pet.window_position, "negative monitor coordinates roundtrip")
 	check(restored.focus_left == 1490.0 and restored.focus_paused, "focus restored paused")
 	pet.friendship = 50

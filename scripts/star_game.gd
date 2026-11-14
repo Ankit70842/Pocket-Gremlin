@@ -15,7 +15,7 @@ func _init(state: RefCounted, seed_value: int = 0) -> void:
 	else: rng.randomize()
 
 func start() -> bool:
-	if active or restart_in > 0 or pet.paused or pet.focus_left > 0 or pet.energy < 15: return false
+	if active or restart_in > 0 or pet.paused or pet.focus_left > 0 or pet.energy < 23: return false
 	if not pet.play("ball"): return false
 	active = true
 	remaining = 20
@@ -23,6 +23,10 @@ func start() -> bool:
 	cooldown = 0
 	_next()
 	return true
+
+func cancel() -> void:
+	active = false
+	remaining = 0
 
 func _next() -> void:
 	target = Vector2(rng.randf_range(-92,92),rng.randf_range(-150,-35))

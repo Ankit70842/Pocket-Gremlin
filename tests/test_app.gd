@@ -48,6 +48,7 @@ func _run() -> void:
 	app.interface.widgets.cookie.pressed.emit()
 	check(app.pet.fullness > 99 and not app.interface.actions.visible,"food card feeds and closes")
 	app.interface.show_action("play")
+	if "--capture" in OS.get_cmdline_user_args(): await _capture(app.interface.actions,"play")
 	app.interface.widgets.ball.pressed.emit()
 	check(app.pet.activity == "play" and app.pet.toy == "ball","play card starts responsive toy")
 	check(app.creature.hit_toy(app.creature.ball),"ball responds to a hit")
@@ -109,6 +110,7 @@ func _run() -> void:
 	var energy: float = app.pet.energy
 	app._process(1)
 	check(app.pet.energy == energy and app.interface.settings.paused.button_pressed,"pause synchronizes controls and simulation")
+	check(Engine.max_fps == 30,"preferences stay responsive while companion is paused")
 	app._setting("paused",false)
 	app._setting("antics",false)
 	app._process(0.01)
