@@ -35,6 +35,7 @@ func react(event: String, pet: RefCounted) -> void:
 		"spam": enter("fidget", "annoyed", 1.4)
 		"pickup": enter("drag", "surprised", 120.0)
 		"landing": enter("land", "surprised", 0.55)
+		"drop": enter("fall", "surprised", 0.18)
 		"feed": enter("eat", "annoyed" if pet.food == "broccoli" else "happy", 3.0)
 		"play": enter("play", "excited", 20.0)
 		"wake": enter("stretch", "sleepy", 2.0)
@@ -50,6 +51,9 @@ func tick(delta: float, pet: RefCounted, room: bool = false, cursor_near: bool =
 	idle_time += delta
 	speech_cooldown -= delta
 	remaining = maxf(0.0, remaining - delta)
+	if pose == "fall" and remaining == 0:
+		enter("land","surprised",0.45)
+		return
 	if pet.sleeping:
 		sleep_time += delta
 		enter("sleep", "sleepy", 0)
@@ -94,6 +98,7 @@ func tick(delta: float, pet: RefCounted, room: bool = false, cursor_near: bool =
 	var choices := ["look", "fidget", "stretch", "yawn", "sit", "hop"]
 	if not room and pet.wandering and not pet.reduced_motion and not cursor_near:
 		choices.append("walk")
+		if pet.highest_stage >= 1: choices.append("run")
 	if pet.experience >= 60:
 		choices.append("magic")
 	choices.erase(last_idle)
