@@ -18,9 +18,13 @@ try {
         @('--headless', '--path', $projectRoot, '--script', 'tests/test_save.gd'),
         @('--headless', '--path', $projectRoot, '--script', 'tests/test_upgrade.gd'),
         @('--headless', '--path', $projectRoot, '--script', 'tests/test_behavior.gd'),
+        @('--headless', '--path', $projectRoot, '--script', 'tests/test_visual.gd'),
         @('--headless', '--path', $projectRoot, '--script', 'tests/test_app.gd')
     )
-    if ($Capture) { $steps += ,@('--path', $projectRoot, '--script', 'tests/test_app.gd', '--', '--capture') }
+    if ($Capture) {
+        $steps += ,@('--path', $projectRoot, '--script', 'tests/test_app.gd', '--', '--capture')
+        $steps += ,@('--path', $projectRoot, '--script', 'tests/test_visual.gd', '--', '--capture')
+    }
     foreach ($arguments in $steps) {
         # Windows PowerShell wraps native stderr as ErrorRecord objects. Collect
         # them for explicit checking instead of stopping before we read exit status.
