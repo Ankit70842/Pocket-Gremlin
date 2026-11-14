@@ -33,11 +33,12 @@ func _run() -> void:
 		var avatar = Creature.new()
 		avatar.state = pet
 		avatar.director = director
-		avatar.position = Vector2(125+(index%4)*250, 155+(index/4)*280)
+		pet.stage = index/4
+		avatar.position = Vector2(125+(index%4)*250, 205+(index/4)*280)
 		root.add_child(avatar)
 		var label := Label.new()
 		label.text = emotions[index] + " / " + poses[index]
-		label.position = avatar.position + Vector2(-85,85)
+		label.position = avatar.position + Vector2(-85,25)
 		root.add_child(label)
 		if index == 4:
 			sample = avatar
@@ -48,7 +49,7 @@ func _run() -> void:
 	check(not sample.hit_toy(Vector2(500,500)), "missed toy hit has no effect")
 	sample.state.tick(1)
 	sample.state.toy = "box"
-	check(sample.hit_toy(Vector2(30,35)), "box responds to taps")
+	check(sample.hit_toy(Vector2(30,-25)), "box responds to taps")
 	var audio = Sound.new()
 	root.add_child(audio)
 	check(audio.sounds.size() == 6, "six synthesized sound cues prepared")
