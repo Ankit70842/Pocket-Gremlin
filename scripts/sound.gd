@@ -35,6 +35,15 @@ func cue(kind: String, pet: RefCounted, important: bool = false) -> bool:
 		return false
 	player.volume_db = linear_to_db(pet.volume)
 	player.stream = sounds[kind]
-	player.play()
+	# The headless dummy backend never drains playback; validate cues without
+	# creating an unconsumed audio playback object in simulation tests.
+	if DisplayServer.get_name() != "headless":
+		player.play()
 	cooldown = 2.0
 	return true
+
+func _exit_tree() -> void:
+	if is_instance_valid(player):
+		player.stop()
+		player.stream = null
+	sounds.clear()
