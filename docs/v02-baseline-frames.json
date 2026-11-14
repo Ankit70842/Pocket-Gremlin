@@ -1,0 +1,34 @@
+[
+	{
+		"fps": 30.0057308958877,
+		"frames": 151,
+		"max_frame_work_ms": 4.052,
+		"mean_frame_work_ms": 3.50319205298014,
+		"mode": "active",
+		"static_memory_mb": 33.4731512069702
+	},
+	{
+		"fps": 15.0004815944091,
+		"frames": 76,
+		"max_frame_work_ms": 6.689,
+		"mean_frame_work_ms": 3.7743947368421,
+		"mode": "focus",
+		"static_memory_mb": 33.48304271698
+	},
+	{
+		"fps": 15.0051254349512,
+		"frames": 76,
+		"max_frame_work_ms": 3.385,
+		"mean_frame_work_ms": 2.82843421052632,
+		"mode": "sleep",
+		"static_memory_mb": 33.6127691268921
+	},
+	{
+		"fps": 5.0000192308432,
+		"frames": 26,
+		"max_frame_work_ms": 6.933,
+		"mean_frame_work_ms": 1.16469230769231,
+		"mode": "tray",
+		"static_memory_mb": 33.6135663986206
+	}
+]
