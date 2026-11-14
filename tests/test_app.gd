@@ -121,6 +121,10 @@ func _run() -> void:
 	app.room_ui.reset_dialog.confirmed.emit()
 	check(app.pet.friendship == 0 and app.pet.focus_sessions == 0 and app.pet.experience == 0, "confirmed reset clears progression")
 	check(app.pet.ui_scale == 1.0 and app.pet.focus_minutes == 7, "reset keeps preferences")
+	app.pet.gain_experience(30)
+	app._pet()
+	app._process(0.05)
+	check(app.speech.text.contains("Unlocked scarf") and app.director.pose == "celebrate", "reward notification survives the triggering interaction")
 	var fixtures := DirAccess.open("user://")
 	for name in fixtures.get_files():
 		if name.begins_with(app.store.path.get_file()+".before-reset-"):

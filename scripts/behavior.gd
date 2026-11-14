@@ -62,6 +62,8 @@ func tick(delta: float, pet: RefCounted, room: bool = false, cursor_near: bool =
 	if pose == "drag" and remaining > 0:
 		return
 	if pet.focus_left > 0:
+		if pose in ["love","eat","land"] and remaining > 0:
+			return
 		enter("sit", "curious", 0)
 		return
 	if remaining > 0:

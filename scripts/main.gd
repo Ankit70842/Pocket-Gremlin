@@ -42,6 +42,7 @@ var move_remainder := 0.0
 var cursor_near := false
 var actual_scale := 1.0
 var last_activity := ""
+var pending_rewards: Array[String] = []
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -80,9 +81,7 @@ func _connect_pet() -> void:
 		_say("Break complete. Ready when you are.",8)
 		sound.cue("happy",pet,true))
 	pet.reward_unlocked.connect(func(item: String):
-		director.react("reward",pet)
-		sound.cue("unlock",pet,true)
-		_say("New outfit: %s! Tiny wardrobe upgrade." % item,8)
+		pending_rewards.append(item)
 		room_ui.refresh_outfits())
 
 func _style(color: Color, radius: int = 18) -> StyleBoxFlat:
@@ -244,6 +243,11 @@ func _process(delta: float) -> void:
 		last_activity = pet.activity
 		_update_mouse_region()
 	_wander(delta)
+	if not pending_rewards.is_empty() and pet.focus_left <= 0 and not pet.paused:
+		_say("Unlocked %s! Tiny wardrobe upgrade." % ", ".join(pending_rewards),8)
+		director.react("reward",pet)
+		sound.cue("unlock",pet,true)
+		pending_rewards.clear()
 	refresh_in -= delta
 	if refresh_in <= 0:
 		refresh_in = 0.25
@@ -255,6 +259,7 @@ func _drag_to(mouse_position: Vector2i) -> void:
 		dragging = true
 		pet.wake()
 		director.react("pickup",pet)
+		sound.cue("surprise",pet)
 	if dragging:
 		get_window().position = desktop.clamp_position(press_window+offset,get_window().size,desktop.monitor_rects())
 
@@ -479,6 +484,7 @@ func _reset_progress() -> void:
 		_say("Couldn't save the reset. Progress was kept.")
 		return
 	pet = fresh
+	pending_rewards.clear()
 	_connect_pet()
 	creature.state = pet
 	director.enter("look","curious",2)

@@ -48,10 +48,12 @@ func _initialize() -> void:
 	check(migrated.experience == 126 and "crown" in migrated.unlocked, "legacy friendship receives experience credit")
 	migrated.affection = 88
 	migrated.volume = 0.2
+	migrated.paused = true
 	check(store.save(migrated), "migrated save upgrades safely")
 	var loaded = State.new()
 	store.load_into(loaded)
 	check(loaded.affection == 88 and is_equal_approx(loaded.volume, 0.2), "new needs and preferences roundtrip")
+	check(loaded.paused, "global pause survives restart")
 	file = FileAccess.open(path, FileAccess.WRITE)
 	file.store_string('{"version":99,"friendship":1234}')
 	file.close()
