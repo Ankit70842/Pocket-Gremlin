@@ -9,11 +9,16 @@ $versionMatch = Select-String -LiteralPath (Join-Path $projectRoot 'project.godo
 if (-not $versionMatch) { throw 'Missing project version.' }
 $version = $versionMatch.Matches[0].Groups[1].Value
 if (-not $GodotConsole) { $GodotConsole = Join-Path $projectRoot '.tools/godot/Godot_v4.5.1-stable_win64_console.exe' }
-if (-not $GodotRuntime) { $GodotRuntime = Join-Path $projectRoot '.tools/godot/Godot_v4.5.1-stable_win64.exe' }
+if (-not $GodotRuntime) {
+    $release = Join-Path $projectRoot '.tools/godot-release/windows_release_x86_64.exe'
+    $GodotRuntime = if (Test-Path -LiteralPath $release) { $release } else { Join-Path $projectRoot '.tools/godot/Godot_v4.5.1-stable_win64.exe' }
+}
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $projectRoot "build/PocketGremlin-$version" }
 foreach ($executable in @($GodotConsole, $GodotRuntime)) {
     if (-not (Test-Path -LiteralPath $executable)) { throw "Missing Godot executable: $executable" }
 }
+$bridge = Join-Path $projectRoot 'native/bin/pocket-gremlin-bridge.exe'
+if (-not (Test-Path -LiteralPath $bridge)) { throw 'Build the native bridge first: scripts/build_bridge.ps1' }
 New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
 $OutputDirectory = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $oldAppData = $env:APPDATA
@@ -37,7 +42,13 @@ try {
     if ((Get-Item -LiteralPath $pack).Length -lt 1024) { throw 'Exported resource pack is unexpectedly small.' }
     Invoke-CheckedGodot @('--headless', '--path', $OutputDirectory, '--main-pack', $pack, '--quit-after', '5')
     Copy-Item -LiteralPath $pack -Destination (Join-Path $OutputDirectory 'PocketGremlin.pck') -Force
-    Copy-Item -LiteralPath $GodotRuntime -Destination (Join-Path $OutputDirectory 'Godot.exe') -Force
+    Copy-Item -LiteralPath $GodotRuntime -Destination (Join-Path $OutputDirectory 'PocketGremlin.exe') -Force
+    $provenance = Join-Path $projectRoot '.tools/godot-release/source.json'
+    if ((Split-Path -Leaf $GodotRuntime) -eq 'windows_release_x86_64.exe' -and (Test-Path -LiteralPath $provenance)) {
+        Copy-Item -LiteralPath $provenance -Destination (Join-Path $OutputDirectory 'RUNTIME-SOURCE.json') -Force
+    }
+    New-Item -ItemType Directory -Force (Join-Path $OutputDirectory 'native/bin') | Out-Null
+    Copy-Item -LiteralPath $bridge -Destination (Join-Path $OutputDirectory 'native/bin/pocket-gremlin-bridge.exe') -Force
     foreach ($notice in @('GODOT-LICENSE.txt', 'GODOT-COPYRIGHT.txt')) {
         Copy-Item -LiteralPath (Join-Path $projectRoot "third_party/$notice") -Destination (Join-Path $OutputDirectory $notice) -Force
     }
@@ -45,7 +56,7 @@ try {
 @echo off
 setlocal
 cd /d "%~dp0"
-start "Pocket Gremlin" "%~dp0Godot.exe" --main-pack "%~dp0PocketGremlin.pck"
+start "Pocket Gremlin" "%~dp0PocketGremlin.exe" --main-pack "%~dp0PocketGremlin.pck"
 '@
     Set-Content -LiteralPath (Join-Path $OutputDirectory 'Start Pocket Gremlin.cmd') -Value $launcher -Encoding Ascii
     $instructions = @'
@@ -54,30 +65,33 @@ POCKET GREMLIN
 Double-click Start Pocket Gremlin.cmd. Keep all these files together.
 No Godot installation, account or internet connection is needed.
 
-Click the creature to pet it. Drag it to move the window.
-Use To desktop for your roaming roommate. Right-click or Open room returns.
-Care: choose food and Feed, choose a toy and Play, pick an unlocked outfit.
-Tap the ball to bat it, move the feather, or tap the cardboard box.
-Nap/Wake controls sleep. Normal interaction earns experience and accessories.
-Focus: custom 1-180 minute focus and 1-60 minute breaks; pause, reset or stop.
-Sessions and focused time are tracked locally. Breaks start only when requested.
-Settings: sound (muted initially), volume, speed, scale, animation, wandering,
-contextual antics, click-through, on-top, backdrop and opt-in Windows startup.
-Scroll the Settings tab to see every option. Reset requires confirmation and
-keeps an archive of your previous save.
-To tray minimizes the app; its tray menu restores, pauses or quits it. The taskbar
-entry remains as a fallback because Godot cannot hide its main window.
-Use Quit to save and close. Launch only one copy at a time.
+Meet Dewkin, your original cloud-forest companion. Only the creature appears.
+Click it for Feed, Pet, Play, Dress up, Focus and More. Drag it gently to move.
+Right-click opens preferences. Menus close when dismissed; no permanent toolbar.
+Pet enables a short gentle mouse-stroking mode. Cookies are its favorite food;
+the cardboard box is its favorite toy. Tap the ball or box, or tease with a feather.
+Star catch is an optional 20-second mini-game with a saved local high score.
+Dress up includes color tints and a visual evolution preview. New forms need
+eligibility and confirmation; you can always return to any earned form.
+Focus opens a dismissible timer with custom focus/break durations and statistics.
+More contains status, nap, sound/mute, motion, scale, speed, click-through,
+always-on-top, tray, opt-in Windows startup and a confirmed backed-up reset.
+Enable Chill mode in More to preserve hunger/joy and silence chatter while
+keeping sleep, wandering, care actions and progression available.
+The native bridge hides the creature to the tray without a taskbar button.
+Use the tray menu to show it, open preferences, pause or save and quit.
+Keep all files together, including native/bin. Launch only one copy at a time.
 
 Progress saves every 30 seconds and on Quit in:
 %APPDATA%/Godot/app_userdata/Pocket Gremlin/companion.json
 A .bak file preserves the previous valid save. A resumed focus session is paused.
 The companion does not lose needs while the app is closed.
-Existing v0.1.0 saves migrate automatically; original outfits and progress remain.
+Existing v0.1/v0.2 saves migrate automatically; old progress and outfits remain.
+Original saves are kept as .v1-backup/.v2-backup before migration.
 
-This local bundle uses the official Godot 4.5.1 editor binary as its runtime,
-which makes it larger than an export-template release. Godot license and third-
-party notices are included. A license for the original project is not yet selected.
+This local bundle uses official Godot 4.5.1 with original generated creature art,
+SVG icons and synthesized sound. Engine/dependency license notices are included.
+A license for the original project has not yet been selected.
 No analytics, microphone access, accounts, background service or AI API calls.
 '@
     Set-Content -LiteralPath (Join-Path $OutputDirectory 'READ ME.txt') -Value $instructions -Encoding Ascii

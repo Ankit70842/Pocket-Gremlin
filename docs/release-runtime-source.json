@@ -1,0 +1,9 @@
+{
+  "source": "https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable_export_templates.tpz",
+  "entry": "templates/windows_release_x86_64.exe",
+  "bytes": 96725504,
+  "archive_crc32": "a66ab814",
+  "sha256": "78ccc576e8f8bffd7ef6ad6f36ebd72a41e609a1052225a55b3407c96ea84065",
+  "downloaded_bytes": 33791744,
+  "archive_bytes": 1355592535
+}
