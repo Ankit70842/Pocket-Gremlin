@@ -29,3 +29,17 @@ a box, change an earned accessory, pause a custom focus/break timer, drag to a
 screen edge, hide/restore through the tray, and restart with progress intact.
 Contextual antics, wandering, sound, animations, scale and native input shaping
 must be individually controllable. Unknown future save formats must not be overwritten.
+
+## Completed result
+
+All six milestones are implemented. The seven headless suites pass 147 assertions;
+native app integration passes 32, and native toy/audio integration passes 11.
+Care/Focus/Settings and a 12-pose gallery were rendered and visually reviewed.
+The portable v0.2.0 bundle exports and launches independently of the source folder.
+The original eight commits and original user data format migration are preserved.
+
+The desktop helper was unavailable for physical input. Native programmatic tray
+minimize/restore works, but retains a taskbar entry: Godot cannot hide its main
+window. Startup is an explicit opt-in, tested against an isolated fixture; actual
+Windows sign-in and mixed-DPI monitors require hands-on acceptance. See
+`VERIFICATION.md` and `PERFORMANCE.md` for exact evidence and limits.

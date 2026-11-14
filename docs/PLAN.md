@@ -1,4 +1,7 @@
-# Pocket Gremlin
+# Pocket Gremlin v0.1 foundation (completed)
+
+This is the original implementation plan. The subsequent 0.2 work is recorded
+in [UPGRADE.md](UPGRADE.md); see the current README for implemented behavior.
 
 A small, offline Windows desktop companion. A mint-colored gremlin wanders,
 naps, accepts snacks and affection, and keeps you company during focus sessions.
@@ -33,11 +36,11 @@ directory, never in the repository. No offline need decay: returning should feel
 Each milestone gets a reviewed local commit after its relevant checks pass.
 No remote publication or license selection is included.
 
-## Implemented result
+## Implemented result (v0.1)
 
 The foundation, state simulation, procedural character, room controls, focus
 sessions, validated saves and recovery, input footprint, and portable package are
-implemented. The final suites cover 51 distinct assertions and pass in headless
+implemented. The v0.1 suites cover 51 distinct assertions and pass in headless
 mode; the app integration suite also passes with native OpenGL. Actual viewport
 renders were inspected. Physical OS input and multi-monitor verification remain
 limited by the unavailable computer-use helper; see `VERIFICATION.md`.

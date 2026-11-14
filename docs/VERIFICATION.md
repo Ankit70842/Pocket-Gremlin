@@ -1,73 +1,94 @@
-# Verification record
+# Pocket Gremlin 0.2.0 verification
 
-Verified on Windows, 14 November 2026, with Godot 4.5.1 stable
-(`f62fdbde1`), Compatibility rendering, and an NVIDIA RTX 4050 Laptop GPU.
+Windows, 14 November 2026. Official Godot 4.5.1 stable (`f62fdbde1`),
+Compatibility/OpenGL renderer, NVIDIA RTX 4050 Laptop GPU. Original baseline:
+51 assertions passed before development; all eight previous commits retained.
 
-## Automated checks
-
-Command run from the repository root:
+## Checks executed
 
 ```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1 -Capture
-```
-
-Results:
-
-| Step | Result |
-| --- | --- |
-| Headless editor resource/script import | Passed |
-| Simulation suite | 16 checks passed |
-| Persistence suite | 16 checks passed |
-| Headless application integration | 19 checks passed |
-| Native OpenGL application integration | The same 19 checks passed |
-| Room and desktop viewport renders | Captured and visually inspected |
-
-The 51 distinct assertions cover needs limits, petting cooldown, exhausted-play
-rejection, sleep recovery, paused/cancelled/completed focus, save replacement,
-malformed and unknown-version data, backup recovery, invalid types, failed writes,
-UI-to-state actions, drag-versus-click handling, wardrobe selection, room sizing,
-shaped desktop input configuration, and saved application progress.
-
-`verify.ps1` fails on nonzero process status **or** Godot script/error diagnostics;
-Godot sometimes returns zero even when a script fails to parse. In the restricted
-shell, Godot emits a system root-certificate-store error. The runner recognizes
-only that exact environmental diagnostic as non-fatal. The native run outside the
-restricted shell passes without it. No app functionality uses TLS or the network.
-
-## Portable package
-
-```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/benchmark.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1
 ```
 
-The resource export and isolated packed-app startup smoke check passed. Only
-runtime resources enter the `.pck`; tests, documentation, downloads, saves,
-credentials and Git history are excluded. The local portable bundle contains the
-official Godot executable, the compiled resource pack, a launcher, a brief usage
-guide, and Godot/dependency license notices. Build output stays ignored by Git.
+| Suite | Headless | Native |
+| --- | ---: | ---: |
+| State/needs regression | 16 passed | — |
+| Save regression and recovery | 16 passed | — |
+| Progression, focus/breaks and migration | 21 passed | — |
+| Priority behavior and repetition | 40 passed | — |
+| Toy hit geometry, motion and audio gating | 11 passed | 11 passed |
+| Desktop geometry and startup fixture | 13 passed | — |
+| Integrated room, settings and reset | 30 passed | 32 passed |
 
-The copied runtime in `build/PocketGremlin-0.1.0/` was also launched against the
-bundled pack with native OpenGL and `--quit-after 10`. It exited successfully;
-its log reported the NVIDIA device and no script or engine errors. This verifies
-that the portable files can start without loading the source project.
+147 headless assertions pass; the native app adds minimize/restore assertions.
+The tests cover invalid food, play cooldowns, locked outfits, experience credit,
+the original v1 archive, future-version write protection, custom timer boundaries,
+separate break statistics, paused data, varied idles, quiet focus with direct
+affection, sleep recovery, real toy hit locations, sound rate limits, negative
+monitor coordinates, scale fitting, escaped startup launchers, refusing unrelated
+startup files, UI signal wiring, reset confirmation, preserved preferences and
+reward messages surviving their triggering interaction.
 
-## Visual review
+The last native capture run covered the production UI, behavior, migration and
+motion-control changes. No physical input is implied.
 
-Reviewed actual viewport images for readable text, character edges, accessory
-placement, room control bounds and compact desktop layout. The ellipse renderer
-was corrected to tessellate at final size rather than scaling an antialiased
-one-pixel circle, which previously blurred the character's limbs and eyes.
-The screenshot fixture selects the outfit through the actual wardrobe signal.
+The runner checks exit status and Godot error diagnostics, since a script parse
+failure can return zero. The restricted shell emits a root-certificate-store
+diagnostic; only that exact environmental diagnostic is treated as non-fatal.
+Native runs pass without it. The application does not use TLS or networking.
 
-## Not verified by these checks
+## Build checks
 
-The native computer-use pipe was unavailable, so physical mouse interaction,
-desktop compositing screenshots, click-through to another application, mixed-DPI
-monitors and multi-monitor dragging were not manually verified. Programmatic
-input tests and viewport images do not establish those OS behaviors. Linux,
-macOS, signed distribution and conventional export-template executables were
-not tested. No public publishing occurred.
+The versioned resource pack exports and passes startup from outside the source
+folder. The copied `build/PocketGremlin-0.2.0/Godot.exe` was launched with the
+bundled `.pck`, native rendering, isolated test profile and `--quit-after 15`.
+Its log reports the expected GPU and no script/engine errors. The process exits.
 
-For hands-on acceptance: pet and drag, click around the compact window to confirm
-desktop passthrough, toggle the backdrop, drag near monitor boundaries, pause a
-focus session, quit/relaunch, and confirm the saved outfit and friendship return.
+Both actual `Start Pocket Gremlin.cmd` launchers (source and portable folder)
+were also executed with an isolated profile. Each created exactly one new native
+Godot window. Only those test processes were then stopped; normal user saves
+were not touched. The source launch log reports native OpenGL without errors.
+
+The ZIP was inspected: Godot executable, resource pack, launcher, usage guide,
+Godot license and copyright notices. No saves, credentials, source tests or Git
+history enter the bundle. Output is about 77 MB compressed and remains ignored.
+
+## Visual review and fixes
+
+Inspected actual room, Focus, Settings, compact desktop and 12-pose gallery renders.
+Reviewed text bounds, contrast, outfit placement, eye expressions, secondary motion,
+and the room footer. The compact window is 240 × 320 logical pixels so hopping hats,
+pickup feet, effects and the room button have room. Its input polygon scales with
+the native window and changes for toys and visible speech.
+
+Fixed regressions discovered during work:
+
+- JSON version values deserialize as floats; membership checks rejected otherwise
+  valid saves. Numeric version comparison now accepts v1/v2 and rejects wrong types.
+- A headless dummy audio backend retained playback objects. Tests validate cues
+  without starting dummy playback; normal audio resources are stopped and released.
+- Godot rejects hiding its main window. The tray path now uses supported native
+  minimization with a retained taskbar fallback.
+- Direct focus petting was being suppressed; gentle responses remain available.
+- Reward bubbles were overwritten by the interaction that earned them. Rewards
+  are now shown after the triggering action and deferred during active focus.
+- Animation bounds, the desktop button hit region, reset archive uniqueness,
+  global pause persistence and the cursor-reaction toggle were tightened.
+
+## Manual limitations
+
+The computer-use native pipe and browser host were unavailable. No physical
+click/drag, tray-menu click, desktop compositing screenshot, mixed-DPI monitor,
+real Windows sign-in startup or subjective sound-listening check was completed.
+The startup file workflow is tested only against disposable fixture paths.
+Native programmatic minimization and restore did pass. The viewport screenshots
+are rendering evidence, not evidence of clicks reaching another application.
+
+For hands-on acceptance: pet/drag, bat each toy, click around the compact outline,
+try a second monitor and UI scale, mute/unmute, scroll Settings, minimize/restore
+from the tray, and quit/relaunch. Enable startup only if desired; disable it before
+moving the app folder. Run one instance at a time. Performance observations are
+in `PERFORMANCE.md`; they do not establish long-duration leak freedom.
