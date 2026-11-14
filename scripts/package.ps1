@@ -5,9 +5,12 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
+$versionMatch = Select-String -LiteralPath (Join-Path $projectRoot 'project.godot') -Pattern '^config/version="([0-9.]+)"$'
+if (-not $versionMatch) { throw 'Missing project version.' }
+$version = $versionMatch.Matches[0].Groups[1].Value
 if (-not $GodotConsole) { $GodotConsole = Join-Path $projectRoot '.tools/godot/Godot_v4.5.1-stable_win64_console.exe' }
 if (-not $GodotRuntime) { $GodotRuntime = Join-Path $projectRoot '.tools/godot/Godot_v4.5.1-stable_win64.exe' }
-if (-not $OutputDirectory) { $OutputDirectory = Join-Path $projectRoot 'build/PocketGremlin-0.1.0' }
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path $projectRoot "build/PocketGremlin-$version" }
 foreach ($executable in @($GodotConsole, $GodotRuntime)) {
     if (-not (Test-Path -LiteralPath $executable)) { throw "Missing Godot executable: $executable" }
 }
@@ -46,24 +49,31 @@ start "Pocket Gremlin" "%~dp0Godot.exe" --main-pack "%~dp0PocketGremlin.pck"
 '@
     Set-Content -LiteralPath (Join-Path $OutputDirectory 'Start Pocket Gremlin.cmd') -Value $launcher -Encoding Ascii
     $instructions = @'
-POCKET GREMLIN 0.1.0
+POCKET GREMLIN
 
 Double-click Start Pocket Gremlin.cmd. Keep all these files together.
 No Godot installation, account or internet connection is needed.
 
 Click the creature to pet it. Drag it to move the window.
-Use To desktop to let it wander; right-click it or use Open room to return.
-Snack feeds it, Ball starts play, Nap/Wake toggles sleep.
-Pick an outfit, or start a 1/15/25/45-minute focus session.
-Pause/Resume and Stop control focus; the compact room button shows time remaining.
-On top can be disabled. Less motion stops wandering and reduces animation.
-Room backdrop supplies a solid background in desktop mode.
-Use Quit in the room to save and close. Launch only one copy at a time.
+Use To desktop for your roaming roommate. Right-click or Open room returns.
+Care: choose food and Feed, choose a toy and Play, pick an unlocked outfit.
+Tap the ball to bat it, move the feather, or tap the cardboard box.
+Nap/Wake controls sleep. Normal interaction earns experience and accessories.
+Focus: custom 1-180 minute focus and 1-60 minute breaks; pause, reset or stop.
+Sessions and focused time are tracked locally. Breaks start only when requested.
+Settings: sound (muted initially), volume, speed, scale, animation, wandering,
+contextual antics, click-through, on-top, backdrop and opt-in Windows startup.
+Scroll the Settings tab to see every option. Reset requires confirmation and
+keeps an archive of your previous save.
+To tray minimizes the app; its tray menu restores, pauses or quits it. The taskbar
+entry remains as a fallback because Godot cannot hide its main window.
+Use Quit to save and close. Launch only one copy at a time.
 
 Progress saves every 30 seconds and on Quit in:
 %APPDATA%/Godot/app_userdata/Pocket Gremlin/companion.json
 A .bak file preserves the previous valid save. A resumed focus session is paused.
 The companion does not lose needs while the app is closed.
+Existing v0.1.0 saves migrate automatically; original outfits and progress remain.
 
 This local bundle uses the official Godot 4.5.1 editor binary as its runtime,
 which makes it larger than an export-template release. Godot license and third-
