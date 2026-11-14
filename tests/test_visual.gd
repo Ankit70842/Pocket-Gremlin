@@ -16,17 +16,17 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	root.size = Vector2i(1000, 600)
+	root.size = Vector2i(1000, 900)
 	var background := ColorRect.new()
 	background.color = Color("142721")
-	background.size = Vector2(1000,600)
+	background.size = Vector2(1000,900)
 	root.add_child(background)
-	var poses := ["idle","sleep","stretch","drag","play","love","magic","yawn"]
-	var emotions := ["happy","sleepy","curious","surprised","excited","affectionate","curious","bored"]
+	var poses := ["idle","sleep","stretch","drag","play","love","magic","yawn","fidget","sit","hop","eat"]
+	var emotions := ["happy","sleepy","curious","surprised","excited","affectionate","curious","bored","annoyed","happy","excited","happy"]
 	var sample: Node2D
-	for index in range(8):
+	for index in range(12):
 		var pet = State.new()
-		pet.accessory = ["sprout","party","bow","scarf","none","crown","cape","none"][index]
+		pet.accessory = ["sprout","party","bow","scarf","none","crown","cape","none","bow","none","sprout","none"][index]
 		pet.sleeping = index == 1
 		var director = Director.new(1)
 		director.enter(poses[index], emotions[index], 2)
@@ -59,6 +59,12 @@ func _run() -> void:
 	sample.state.start_focus(1)
 	audio.cooldown = 0
 	check(not audio.cue("play", sample.state), "focus suppresses ordinary sound")
+	sample.state.animations = false
+	sample.look = Vector2(4,2)
+	var animation_time: float = sample.elapsed
+	sample._process(0.1)
+	check(sample.elapsed == animation_time and sample.gaze == Vector2.ZERO, "animation toggle freezes clock and cursor eye motion")
+	sample.state.animations = true
 	if "--capture" in OS.get_cmdline_user_args():
 		await create_timer(0.4).timeout
 		await RenderingServer.frame_post_draw
