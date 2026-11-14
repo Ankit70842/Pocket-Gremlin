@@ -3,10 +3,19 @@ extends Node2D
 const State = preload("res://scripts/pet_state.gd")
 const Creature = preload("res://scripts/creature.gd")
 const Store = preload("res://scripts/save_store.gd")
+const Director = preload("res://scripts/behavior.gd")
+const Room = preload("res://scripts/room_ui.gd")
+const Desktop = preload("res://scripts/desktop.gd")
+const Sound = preload("res://scripts/sound.gd")
 const INK := Color("e5ebe5")
 const MUTED := Color("94aaa5")
 const MINT := Color("a5e6ca")
 var pet = State.new()
+var store = Store.new()
+var director = Director.new()
+var desktop = Desktop.new()
+var room_ui = Room.new()
+var sound: Node
 var creature: Node2D
 var ui: Control
 var speech: Label
@@ -17,425 +26,473 @@ var focus_label: Label
 var focus_bar: ProgressBar
 var sleep_button: Button
 var pause_button: Button
-var room_open: bool = true
-var pressed: bool = false
-var dragging: bool = false
+var room_open := true
+var pressed := false
+var dragging := false
+var hidden_to_tray := false
+var tray_available := false
 var press_mouse := Vector2i.ZERO
 var press_window := Vector2i.ZERO
-var idle_time: float = 0.0
-var walk_time: float = 0.0
-var walk_wait: float = 8.0
-var walk_direction: float = 1.0
-var move_remainder: float = 0.0
-var message_time: float = 8.0
+var idle_time := 0.0
+var message_time := 8.0
+var save_elapsed := 0.0
+var refresh_in := 0.0
+var save_warning_shown := false
+var move_remainder := 0.0
+var cursor_near := false
+var actual_scale := 1.0
 var rng := RandomNumberGenerator.new()
-var store = Store.new()
-var save_elapsed: float = 0.0
-var save_warning_shown: bool = false
-
 
 func _ready() -> void:
 	rng.randomize()
 	store.load_into(pet)
-	Engine.max_fps = 30
+	pet.memory.visits += 1
+	_connect_pet()
 	get_viewport().transparent_bg = true
-	get_window().min_size = Vector2i(240, 270)
+	get_window().min_size = Vector2i(160,180)
 	get_window().close_requested.connect(_quit)
 	get_window().always_on_top = pet.always_on_top
+	director.thought.connect(func(text: String):
+		if not hidden_to_tray and message_time <= 0:
+			_say(text))
+	sound = Sound.new()
+	add_child(sound)
 	creature = Creature.new()
 	creature.state = pet
+	creature.director = director
 	add_child(creature)
-	pet.focus_completed.connect(_focus_completed)
 	_build_ui()
+	tray_available = desktop.attach_tray(self)
 	_layout()
-	var area := DisplayServer.screen_get_usable_rect()
-	get_window().position = area.position + Vector2i(area.size.x - 460, maxi(20, (area.size.y - 700) / 2)) if pet.window_position == Vector2i(-1, -1) else pet.window_position
-	_clamp_window()
-	_say("Oh. You live here too?", 8.0)
+	var area: Rect2i = desktop.monitor_rects()[0]
+	get_window().position = area.position + Vector2i(area.size.x-get_window().size.x-30,20) if pet.window_position == Vector2i(-1,-1) else pet.window_position
+	_layout()
+	_say("Oh. You live here too?" if pet.memory.visits == 1 else "My favorite snack provider is back.",6)
 	if store.status == "recovered":
-		_say("Recovered our last safe save. Still friends.", 12.0)
+		_say("Recovered our last safe save. Still friends.",12)
 	elif store.status == "damaged":
-		_say("Our save was unreadable. A fresh little start.", 12.0)
+		_say("Our save was unreadable. A fresh little start.",12)
 
+func _connect_pet() -> void:
+	pet.focus_completed.connect(_focus_completed)
+	pet.break_completed.connect(func():
+		_say("Break complete. Ready when you are.",8)
+		sound.cue("happy",pet,true))
+	pet.reward_unlocked.connect(func(item: String):
+		director.react("reward",pet)
+		sound.cue("unlock",pet,true)
+		_say("New outfit: %s! Tiny wardrobe upgrade." % item,8)
+		room_ui.refresh_outfits())
 
 func _style(color: Color, radius: int = 18) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = color
 	box.set_corner_radius_all(radius)
-	box.content_margin_left = 14
-	box.content_margin_right = 14
-	box.content_margin_top = 9
-	box.content_margin_bottom = 9
+	box.content_margin_left = 12
+	box.content_margin_right = 12
+	box.content_margin_top = 7
+	box.content_margin_bottom = 7
 	return box
 
-
-func _label(text: String, size: int = 14, color: Color = INK) -> Label:
-	var item := Label.new()
-	item.text = text
-	item.add_theme_font_size_override("font_size", size)
-	item.add_theme_color_override("font_color", color)
-	return item
-
-
 func _track_style(color: Color) -> StyleBoxFlat:
-	var box := _style(color, 4)
+	var box := _style(color,4)
 	box.content_margin_left = 0
 	box.content_margin_right = 0
 	box.content_margin_top = 0
 	box.content_margin_bottom = 0
 	return box
 
+func _label(text: String, size: int = 14, color: Color = INK) -> Label:
+	var item := Label.new()
+	item.text = text
+	item.add_theme_font_size_override("font_size",size)
+	item.add_theme_color_override("font_color",color)
+	return item
 
 func _button(text: String, action: Callable, primary: bool = false) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size.y = 38
+	button.custom_minimum_size.y = 32
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.add_theme_stylebox_override("normal", _style(MINT if primary else Color("2a3a38"), 10))
-	button.add_theme_stylebox_override("hover", _style(Color("c4f5df") if primary else Color("3d5550"), 10))
-	button.add_theme_stylebox_override("pressed", _style(Color("84c5aa") if primary else Color("192b27"), 10))
-	button.add_theme_color_override("font_color", Color("17362c") if primary else INK)
-	button.add_theme_color_override("font_hover_color", Color("17362c") if primary else Color.WHITE)
-	button.add_theme_font_size_override("font_size", 14)
+	button.add_theme_stylebox_override("normal",_style(MINT if primary else Color("2a3e35"),9))
+	button.add_theme_stylebox_override("hover",_style(Color("c4f5df") if primary else Color("3d5550"),9))
+	button.add_theme_stylebox_override("pressed",_style(Color("84c5aa") if primary else Color("192b27"),9))
+	button.add_theme_color_override("font_color",Color("17362c") if primary else INK)
+	button.add_theme_color_override("font_hover_color",Color("17362c") if primary else Color.WHITE)
+	button.add_theme_font_size_override("font_size",13)
 	button.pressed.connect(action)
 	return button
-
 
 func _build_ui() -> void:
 	ui = Control.new()
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(ui)
 	var theme := Theme.new()
-	theme.default_font_size = 14
+	theme.default_font_size = 13
+	theme.set_stylebox("normal","OptionButton",_style(Color("283e34"),8))
+	theme.set_stylebox("hover","OptionButton",_style(Color("365046"),8))
+	theme.set_color("font_color","OptionButton",INK)
 	ui.theme = theme
-	speech = _label("", 15, Color("233c35"))
+	speech = _label("",14,Color("233c35"))
 	speech.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	speech.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	speech.add_theme_stylebox_override("normal", _style(Color("e8f1df"), 14))
+	speech.add_theme_stylebox_override("normal",_style(Color("e8f1df"),15))
 	speech.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(speech)
-	var room_button := _button("Room / desktop", _toggle_room)
+	var room_button := _button("Room / desktop",_toggle_room)
 	room_button.name = "RoomButton"
 	ui.add_child(room_button)
-	var room := PanelContainer.new()
-	room.name = "Room"
-	room.position = Vector2(16, 322)
-	room.size = Vector2(388, 362)
-	room.add_theme_stylebox_override("panel", _style(Color("1c2c29"), 20))
-	ui.add_child(room)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	room.add_child(column)
-	mood_label = _label("", 16)
-	column.add_child(mood_label)
-	bond_label = _label("", 12, MUTED)
-	column.add_child(bond_label)
-	var meters := HBoxContainer.new()
-	meters.add_theme_constant_override("separation", 12)
-	column.add_child(meters)
-	for title in ["TUMMY", "ENERGY", "JOY"]:
-		var meter := VBoxContainer.new()
-		meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		meters.add_child(meter)
-		meter.add_child(_label(title, 10, MUTED))
-		var bar := ProgressBar.new()
-		bar.custom_minimum_size = Vector2(0, 7)
-		bar.show_percentage = false
-		bar.add_theme_stylebox_override("background", _track_style(Color("35453f")))
-		bar.add_theme_stylebox_override("fill", _track_style(MINT))
-		meter.add_child(bar)
-		bars.append(bar)
-	var actions := HBoxContainer.new()
-	column.add_child(actions)
-	actions.add_child(_button("Snack", _feed, true))
-	actions.add_child(_button("Ball", _play))
-	sleep_button = _button("Nap", _sleep)
-	actions.add_child(sleep_button)
-	var wardrobe := HBoxContainer.new()
-	column.add_child(wardrobe)
-	wardrobe.add_child(_label("OUTFIT", 10, MUTED))
-	var outfits := OptionButton.new()
-	outfits.name = "Outfits"
-	outfits.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for outfit in ["Just me", "Little sprout", "Party hat", "Bow tie"]:
-		outfits.add_item(outfit)
-	outfits.select(["none", "sprout", "party", "bow"].find(pet.accessory))
-	outfits.item_selected.connect(func(index: int):
-		pet.accessory = ["none", "sprout", "party", "bow"][index]
-		_say("Fashion is my passion. Allegedly."))
-	wardrobe.add_child(outfits)
-	focus_label = _label("FOCUS BUDDY  /  Let's do a little work.", 12, MUTED)
-	column.add_child(focus_label)
-	focus_bar = ProgressBar.new()
-	focus_bar.custom_minimum_size.y = 4
-	focus_bar.show_percentage = false
-	focus_bar.add_theme_stylebox_override("background", _track_style(Color("35453f")))
-	focus_bar.add_theme_stylebox_override("fill", _track_style(Color("dab88a")))
-	column.add_child(focus_bar)
-	var focus_actions := HBoxContainer.new()
-	column.add_child(focus_actions)
-	for minutes in [1, 15, 25, 45]:
-		focus_actions.add_child(_button("%dm" % minutes, _start_focus.bind(minutes)))
-	pause_button = _button("Pause", _pause_focus)
-	focus_actions.add_child(pause_button)
-	focus_actions.add_child(_button("Stop", _stop_focus))
-	var preferences := HBoxContainer.new()
-	column.add_child(preferences)
-	var pin := CheckButton.new()
-	pin.text = "On top"
-	pin.button_pressed = pet.always_on_top
-	pin.toggled.connect(func(enabled: bool):
-		pet.always_on_top = enabled
-		get_window().always_on_top = enabled)
-	preferences.add_child(pin)
-	var motion := CheckButton.new()
-	motion.text = "Less motion"
-	motion.button_pressed = pet.reduced_motion
-	motion.toggled.connect(func(enabled: bool): pet.reduced_motion = enabled)
-	preferences.add_child(motion)
-	var footer := HBoxContainer.new()
-	column.add_child(footer)
-	footer.add_child(_button("Room backdrop", _toggle_backdrop))
-	footer.add_child(_button("Quit", _quit))
+	room_ui.build(self)
 	_refresh()
 
-
 func _layout() -> void:
-	get_window().size = Vector2i(420, 700) if room_open else Vector2i(240, 270)
-	ui.size = Vector2(get_window().size)
+	var logical := Vector2i(420,700) if room_open else Vector2i(240,290)
+	var areas: Array[Rect2i] = desktop.monitor_rects()
+	var area: Rect2i = desktop.area_for(get_window().position,get_window().size,areas)
+	var dpi := 1.0
+	if DisplayServer.get_name() != "headless":
+		dpi = maxf(1.0,DisplayServer.screen_get_scale(get_window().current_screen))
+	actual_scale = desktop.fit_scale(logical,pet.ui_scale*dpi,area)
+	get_window().content_scale_size = logical
+	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	get_window().size = Vector2i(Vector2(logical)*actual_scale)
+	ui.size = Vector2(logical)
 	ui.get_node("Room").visible = room_open
-	creature.position = Vector2(210, 235) if room_open else Vector2(120, 166)
-	speech.position = Vector2(60, 78) if room_open else Vector2(8, 8)
-	speech.size = Vector2(300, 54) if room_open else Vector2(224, 54)
+	creature.position = Vector2(210,235) if room_open else Vector2(120,174)
+	speech.position = Vector2(60,78) if room_open else Vector2(8,8)
+	speech.size = Vector2(300,54) if room_open else Vector2(224,54)
 	var button: Button = ui.get_node("RoomButton")
-	button.position = Vector2(246, 28) if room_open else Vector2(42, 227)
-	button.size = Vector2(150, 34)
+	button.position = Vector2(256,27) if room_open else Vector2(36,248)
+	button.size = Vector2(140,32) if room_open else Vector2(168,32)
 	button.text = "To desktop ↗" if room_open else "Open room ↗"
 	_clamp_window()
 	_update_mouse_region()
 	queue_redraw()
 
-
 func _draw() -> void:
 	if room_open or pet.room_mode:
-		draw_style_box(_style(Color("13221f"), 24), Rect2(Vector2.ZERO, Vector2(get_window().size)))
+		draw_style_box(_style(Color("13221f"),24),Rect2(Vector2.ZERO,Vector2(420,700) if room_open else Vector2(240,290)))
 		if room_open:
-			draw_string(ThemeDB.fallback_font, Vector2(26, 37), "POCKET GREMLIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, MINT)
-			draw_string(ThemeDB.fallback_font, Vector2(26, 59), "a very small roommate", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MUTED)
-			draw_circle(Vector2(210, 236), 91, Color("203730"), true, -1, true)
-			draw_arc(Vector2(210,236), 102, 0.2, 2.9, 60, Color("365346"), 1.0, true)
-			draw_string(ThemeDB.fallback_font, Vector2(60, 310), "click to pet · drag to relocate · right click for room", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, MUTED)
-
+			draw_string(ThemeDB.fallback_font,Vector2(26,37),"POCKET GREMLIN",HORIZONTAL_ALIGNMENT_LEFT,-1,17,MINT)
+			draw_string(ThemeDB.fallback_font,Vector2(26,58),"small roommate. big feelings.",HORIZONTAL_ALIGNMENT_LEFT,-1,12,MUTED)
+			draw_circle(Vector2(210,236),91,Color("203730"),true,-1,true)
+			draw_arc(Vector2(210,236),102,0.2,2.9,60,Color("365346"),1,true)
+			draw_string(ThemeDB.fallback_font,Vector2(57,310),"pet · drag gently · tap toys · right click for room",HORIZONTAL_ALIGNMENT_LEFT,-1,12,MUTED)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
-		# Exclude the desktop room button just below the creature's feet.
-		var over_pet: bool = Rect2(creature.position + Vector2(-82, -110), Vector2(164, 170)).has_point(event.position)
+		var over_pet := Rect2(creature.position+Vector2(-84,-110),Vector2(168,177)).has_point(event.position)
 		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and over_pet:
 			_toggle_room()
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			if event.pressed and over_pet:
+			if event.pressed and creature.hit_toy(event.position-creature.position):
+				director.react("play",pet)
+				sound.cue("play",pet)
+				return
+			if event.pressed and over_pet and not pet.paused:
 				pressed = true
 				press_mouse = DisplayServer.mouse_get_position()
 				press_window = get_window().position
-				idle_time = 0.0
+				idle_time = 0
 			elif not event.pressed and pressed:
 				if not dragging:
 					_pet()
+				else:
+					director.react("landing",pet)
 				pressed = false
 				dragging = false
-				_clamp_window()
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE and room_open:
+				_layout()
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		if room_ui.reset_dialog.visible:
+			room_ui.reset_dialog.hide()
+		elif room_open:
 			_toggle_room()
-
 
 func _process(delta: float) -> void:
 	pet.tick(delta)
 	save_elapsed += delta
-	if save_elapsed >= 30.0:
-		save_elapsed = 0.0
+	if save_elapsed >= 30:
+		save_elapsed = 0
 		_save()
-	idle_time += delta
-	message_time = maxf(0.0, message_time - delta)
-	var show_message: bool = message_time > 0.0
+	Engine.max_fps = 5 if hidden_to_tray or pet.paused else (15 if pet.sleeping or pet.focus_left > 0 else 30)
+	if hidden_to_tray:
+		return
+	if get_window().mode == Window.MODE_MINIMIZED and tray_available:
+		_hide_to_tray()
+		return
+	if pressed:
+		_drag_to(DisplayServer.mouse_get_position())
+	var pointer := get_viewport().get_mouse_position()-creature.position
+	creature.pointer = pointer.clamp(Vector2(-98,-65),Vector2(98,42))
+	creature.look = pointer / 32.0
+	var near := pointer.length() < 100
+	if near and not cursor_near and pet.antics:
+		director.react("cursor",pet)
+	cursor_near = near
+	if not pet.paused:
+		idle_time += delta
+		message_time = maxf(0,message_time-delta)
+		director.tick(delta,pet,room_open,near)
+	var show_message := message_time > 0
 	if speech.visible != show_message:
 		speech.visible = show_message
 		_update_mouse_region()
-	if pressed:
-		_drag_to(DisplayServer.mouse_get_position())
-	creature.look = (get_viewport().get_mouse_position() - creature.position) / 35.0
-	if idle_time > 90.0 and not pet.sleeping and pet.focus_left <= 0.0:
-		pet.toggle_sleep()
-		_say("Just resting my entire personality.")
 	_wander(delta)
-	_refresh()
-
+	refresh_in -= delta
+	if refresh_in <= 0:
+		refresh_in = 0.25
+		_refresh()
 
 func _drag_to(mouse_position: Vector2i) -> void:
-	var offset := mouse_position - press_mouse
-	if offset.length() > 5:
+	var offset := mouse_position-press_mouse
+	if offset.length() > 5 and not dragging:
 		dragging = true
+		pet.wake()
+		director.react("pickup",pet)
 	if dragging:
-		get_window().position = press_window + offset
-		walk_time = 0.0
-
+		get_window().position = desktop.clamp_position(press_window+offset,get_window().size,desktop.monitor_rects())
 
 func _update_mouse_region() -> void:
-	# On Windows the polygon also clips drawing. Include the speech, toy, hat,
-	# and visible room button, while letting the surrounding desktop receive input.
-	if room_open or pet.room_mode:
+	if room_open or pet.room_mode or not pet.click_through:
 		get_window().mouse_passthrough_polygon = PackedVector2Array()
 		return
-	var points := PackedVector2Array()
+	# A single connected outline includes all VFX/toys. Windows clips outside it.
+	var points := PackedVector2Array([Vector2(4,68),Vector2(236,68),Vector2(236,242),Vector2(205,242),Vector2(205,283),Vector2(34,283),Vector2(34,242),Vector2(4,242)])
 	if speech.visible:
-		points.append_array(PackedVector2Array([Vector2(8, 8), Vector2(232, 8), Vector2(232, 62), Vector2(206, 62)]))
-	else:
-		points.append_array(PackedVector2Array([Vector2(34, 54), Vector2(206, 54)]))
-	points.append_array(PackedVector2Array([Vector2(206,180),Vector2(236,180),Vector2(236,225),Vector2(194,225),Vector2(194,267),Vector2(40,267),Vector2(40,225),Vector2(4,225),Vector2(4,180),Vector2(34,180)]))
-	if speech.visible:
-		points.append_array(PackedVector2Array([Vector2(34,62), Vector2(8,62)]))
+		points = PackedVector2Array([Vector2(4,4),Vector2(236,4),Vector2(236,242),Vector2(205,242),Vector2(205,283),Vector2(34,283),Vector2(34,242),Vector2(4,242)])
+	for index in range(points.size()):
+		points[index] *= actual_scale
 	get_window().mouse_passthrough_polygon = points
-
 
 func _wander(delta: float) -> void:
 	creature.walking = false
-	if room_open or pressed or pet.sleeping or pet.reduced_motion or pet.focus_left > 0.0 or pet.activity != "idle":
-		walk_time = 0.0
+	if room_open or pressed or cursor_near or pet.paused or not pet.wandering or not pet.animations or pet.sleeping or pet.reduced_motion or pet.focus_left > 0 or director.pose != "walk":
 		return
-	if get_viewport().get_mouse_position().distance_to(creature.position) < 105.0:
-		return
-	walk_wait -= delta
-	if walk_wait <= 0.0 and walk_time <= 0.0:
-		walk_time = rng.randf_range(1.0, 2.5)
-		walk_direction = -1.0 if rng.randf() < 0.5 else 1.0
-		walk_wait = rng.randf_range(9.0, 18.0)
-	if walk_time > 0.0:
-		walk_time -= delta
-		creature.walking = true
-		move_remainder += walk_direction * delta * 28.0
-		var step := int(move_remainder)
-		move_remainder -= step
-		var next_position := get_window().position
-		next_position.x += step
-		get_window().position = next_position
-		_clamp_window()
-
+	creature.walking = true
+	move_remainder += director.direction * delta * pet.movement_speed * actual_scale
+	var step := int(move_remainder)
+	move_remainder -= step
+	var current := get_window().position
+	var area: Rect2i = desktop.area_for(current,get_window().size,desktop.monitor_rects())
+	var candidate := current+Vector2i(step,0)
+	var bounds: Array[Rect2i] = [area]
+	get_window().position = desktop.clamp_position(candidate,get_window().size,bounds)
+	if candidate != get_window().position:
+		director.direction *= -1
+		director.enter("look","curious",1.5)
 
 func _clamp_window() -> void:
-	if DisplayServer.get_name() == "headless":
-		return
-	var area := DisplayServer.screen_get_usable_rect(get_window().current_screen)
-	var limit := area.end - get_window().size
-	get_window().position = Vector2i(clampi(get_window().position.x, area.position.x, maxi(area.position.x, limit.x)), clampi(get_window().position.y, area.position.y, maxi(area.position.y, limit.y)))
-
+	get_window().position = desktop.clamp_position(get_window().position,get_window().size,desktop.monitor_rects())
 
 func _refresh() -> void:
-	mood_label.text = pet.mood()
-	bond_label.text = "%s  ·  %d friendship" % [pet.bond(), pet.friendship]
-	for index in range(3):
-		bars[index].value = [pet.fullness, pet.energy, pet.joy][index]
+	mood_label.text = "Taking a little pause" if pet.paused else pet.mood()
+	bond_label.text = "Level %d · %s · %d XP" % [pet.level(),pet.bond(),pet.experience]
+	for index in range(4):
+		bars[index].value = [pet.fullness,pet.energy,pet.joy,pet.affection][index]
 		bars[index].tooltip_text = "%d / 100" % bars[index].value
 	sleep_button.text = "Wake" if pet.sleeping else "Nap"
 	pause_button.text = "Resume" if pet.focus_paused else "Pause"
-	pause_button.disabled = pet.focus_left <= 0.0
-	if pet.focus_left > 0.0:
+	pause_button.disabled = pet.focus_left <= 0
+	var button: Button = ui.get_node("RoomButton")
+	if pet.focus_left > 0:
 		var seconds := ceili(pet.focus_left)
-		focus_label.text = "FOCUS BUDDY  /  %02d:%02d%s" % [seconds / 60, seconds % 60, " · paused" if pet.focus_paused else ""]
-		focus_bar.value = 100.0 * (1.0 - pet.focus_left / pet.focus_duration)
+		focus_label.text = "%s · %02d:%02d%s" % ["FOCUS" if pet.focus_phase == "focus" else "BREAK",seconds/60,seconds%60," · paused" if pet.focus_paused else ""]
+		focus_bar.value = 100*(1-pet.focus_left/pet.focus_duration)
 		if not room_open:
-			ui.get_node("RoomButton").text = "%02d:%02d · Room ↗" % [seconds / 60, seconds % 60]
+			button.text = "%02d:%02d%s · Room ↗" % [seconds/60,seconds%60," Ⅱ" if pet.focus_paused or pet.paused else ""]
 	else:
-		focus_label.text = "FOCUS BUDDY  /  %d sessions together" % pet.focus_sessions
-		focus_bar.value = 0.0
+		focus_label.text = "Ready when you are. No automatic interruptions."
+		focus_bar.value = 0
 		if not room_open:
-			ui.get_node("RoomButton").text = "Open room ↗"
-
+			button.text = "Open room ↗"
+	room_ui.stats.text = "%d focus · %d breaks · %d min together" % [pet.focus_sessions,pet.break_sessions,pet.focused_seconds/60]
+	room_ui.refresh_outfits()
 
 func _say(message: String, duration: float = 4.0) -> void:
+	if not is_instance_valid(speech):
+		return
 	speech.text = message
 	message_time = duration
-	speech.visible = true
+	speech.visible = not hidden_to_tray
 	_update_mouse_region()
 
-
 func _pet() -> void:
-	idle_time = 0.0
+	if pet.paused:
+		return
+	idle_time = 0
 	if pet.pet():
-		var messages := ["Excellent. More of that.", "We are friends now. Legally.", "One whole affection. For me?", "My ears have excellent reception."]
-		_say(messages[rng.randi_range(0, messages.size() - 1)])
-
+		director.react("pet",pet)
+		sound.cue("happy",pet)
+		var messages := ["Excellent. More of that.","We are friends now. Legally.","One whole affection. For me?","My ears have excellent reception."]
+		_say(messages[rng.randi_range(0,messages.size()-1)])
+	else:
+		director.react("spam",pet)
+		_say("Gently. I am mostly ears.",2)
 
 func _feed() -> void:
-	idle_time = 0.0
-	_say("A cookie? In this economy?" if pet.feed() else "Still full. Emotionally ready, physically no.")
-
+	if pet.paused:
+		return
+	idle_time = 0
+	if pet.feed(room_ui.food_choice):
+		director.react("feed",pet)
+		sound.cue("eat",pet)
+		_say({"cookie":"A cookie? You remembered my favorite!","berries":"Tiny fruit. Excellent engineering.","soup":"Warm soup. Warm feelings.","broccoli":"A tiny tree? I have concerns."}[pet.food])
+	else:
+		_say("Still full. Emotionally ready, physically no.")
 
 func _play() -> void:
-	idle_time = 0.0
-	_say("I meant to drop it. Tactical." if pet.play() else "My legs have filed a complaint. Nap first?")
-
+	if pet.paused:
+		return
+	idle_time = 0
+	if pet.play(room_ui.toy_choice):
+		director.react("play",pet)
+		sound.cue("play",pet)
+		_say({"ball":"Tap the ball. I'll definitely catch it.","feather":"Move the feather near me. Suspicious bird.","box":"Tap my box. Luxury real estate."}[pet.toy],6)
+	else:
+		_say("A tiny breather first. Then more chaos.")
 
 func _sleep() -> void:
-	idle_time = 0.0
+	if pet.paused:
+		return
 	pet.toggle_sleep()
+	idle_time = 0
+	if not pet.sleeping:
+		director.react("wake",pet)
+	sound.cue("sleep",pet)
 	_say("Five more minutes. Or twelve." if pet.sleeping else "I have returned. Any snacks?")
-
 
 func _toggle_room() -> void:
 	room_open = not room_open
-	idle_time = 0.0
+	pressed = false
+	dragging = false
 	_layout()
 
-
 func _toggle_backdrop() -> void:
-	pet.room_mode = not pet.room_mode
-	_update_mouse_region()
-	_say("Backdrop %s in desktop mode." % ("on" if pet.room_mode else "off"))
-	queue_redraw()
+	_setting("room_mode",not pet.room_mode)
 
+func _setting(key: String, value: Variant) -> void:
+	pet.set(key,value)
+	get_window().always_on_top = pet.always_on_top
+	if key == "ui_scale":
+		_layout()
+	if key in ["room_mode","click_through"]:
+		_update_mouse_region()
+		queue_redraw()
+	if key == "paused" and room_ui.settings.has(key):
+		room_ui.settings[key].set_pressed_no_signal(value)
+	if key in ["paused","muted"] and (pet.paused or pet.muted):
+		sound.player.stop()
+	_refresh()
 
 func _start_focus(minutes: int) -> void:
-	if pet.focus_left > 0.0:
+	if pet.focus_left > 0:
 		_say("Finish or stop our current session first.")
 		return
 	pet.start_focus(minutes)
-	idle_time = 0.0
-	_say("You do the work. I'll supervise the vibes.", 6.0)
+	idle_time = 0
+	_say("You do the work. I'll supervise the vibes.",6)
+	_save()
 
+func _start_break() -> void:
+	if pet.start_break():
+		_say("A little break. Breathe. Stretch. Snack?")
+	else:
+		_say("Stop the current timer before starting a break.")
 
 func _pause_focus() -> void:
-	if pet.focus_left > 0.0:
+	if pet.focus_left > 0:
 		pet.focus_paused = not pet.focus_paused
+	_save()
 
+func _reset_timer() -> void:
+	pet.reset_timer()
+	_save()
 
 func _stop_focus() -> void:
 	pet.cancel_focus()
 	_say("A break is also a plan.")
-
+	_save()
 
 func _focus_completed() -> void:
-	idle_time = 0.0
-	_say("We did it! Mostly you. I was here though.", 12.0)
-	pet.perform("love", 5.0)
-
-
-func _quit() -> void:
+	idle_time = 0
+	director.idle_time = 0
+	director.react("reward",pet)
+	_say("We did it! Mostly you. I was here though.",10)
+	pet.perform("love",5)
+	sound.cue("unlock",pet,true)
 	_save()
-	get_tree().quit()
 
+func _hide_to_tray() -> void:
+	if not tray_available:
+		_say("Tray unavailable here. Use desktop mode instead.")
+		return
+	pressed = false
+	dragging = false
+	hidden_to_tray = true
+	creature.set_process(false)
+	_save()
+	get_window().hide()
+
+func _restore_from_tray() -> void:
+	hidden_to_tray = false
+	room_open = true
+	get_window().mode = Window.MODE_WINDOWED
+	get_window().show()
+	creature.set_process(true)
+	_layout()
+	get_window().grab_focus()
+	_say("Back from my pocket dimension.")
+
+func _move_monitor(index: int) -> void:
+	var areas: Array[Rect2i] = desktop.monitor_rects()
+	if index >= 0 and index < areas.size():
+		get_window().position = areas[index].position+Vector2i(20,20)
+		_layout()
+		_save()
+
+func _reset_progress() -> void:
+	if store._future_version(store.path):
+		_say("A newer app owns this save. It was left untouched.",8)
+		return
+	_save()
+	if FileAccess.file_exists(store.path):
+		var archive: String = store.path+".before-reset-%d-%d" % [Time.get_unix_time_from_system(),Time.get_ticks_usec()]
+		if DirAccess.copy_absolute(ProjectSettings.globalize_path(store.path),ProjectSettings.globalize_path(archive)) != OK:
+			_say("Couldn't keep a backup. Reset cancelled.")
+			return
+	var fresh = State.new()
+	for key in ["muted","volume","antics","wandering","animations","reduced_motion","click_through","movement_speed","ui_scale","always_on_top","room_mode","focus_minutes","break_minutes","paused"]:
+		fresh.set(key,pet.get(key))
+	fresh.window_position = get_window().position
+	if not store.save(fresh):
+		_say("Couldn't save the reset. Progress was kept.")
+		return
+	pet = fresh
+	_connect_pet()
+	creature.state = pet
+	director.enter("look","curious",2)
+	_refresh()
+	_say("New chapter. Same ridiculous ears.",6)
 
 func _save() -> void:
 	pet.window_position = get_window().position
 	if not store.save(pet) and not save_warning_shown:
 		save_warning_shown = true
 		push_warning(store.last_error)
-		_say("I couldn't save. Check your disk permissions.", 12.0)
+		_say("I couldn't save. Your previous file is safe.",10)
 
+func _quit() -> void:
+	_save()
+	if desktop.indicator != null:
+		desktop.indicator.visible = false
+	sound.player.stop()
+	get_tree().quit()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if dragging:
+			director.react("landing",pet)
 		pressed = false
 		dragging = false

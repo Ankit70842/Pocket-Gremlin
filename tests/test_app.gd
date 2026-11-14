@@ -66,7 +66,7 @@ func _run() -> void:
 		await _capture("room")
 	app._toggle_room()
 	await process_frame
-	check(root.size == Vector2i(240, 270) and not room.visible, "desktop mode hides room and resizes")
+	check(root.size == Vector2i(240, 290) and not room.visible, "desktop mode hides room and resizes")
 	check(not root.mouse_passthrough_polygon.is_empty(), "desktop input area follows companion footprint")
 	press.position = Vector2(120, 246)
 	app._input(press)
@@ -83,6 +83,43 @@ func _run() -> void:
 	var restored = load("res://scripts/pet_state.gd").new()
 	app.store.load_into(restored)
 	check(restored.accessory == "sprout" and restored.friendship == app.pet.friendship, "app saves current progress")
+	app.pet.cancel_focus()
+	app.room_ui.focus_spin.value = 7
+	app._start_focus(app.pet.focus_minutes)
+	check(app.pet.focus_duration == 420, "custom focus spinner connects to session duration")
+	app._reset_timer()
+	check(app.pet.focus_paused and app.pet.focus_left == 420, "UI reset pauses timer at full duration")
+	app._stop_focus()
+	app.room_ui.break_spin.value = 3
+	app._start_break()
+	check(app.pet.focus_phase == "break" and app.pet.focus_left == 180, "custom break controls start separate phase")
+	app._stop_focus()
+	app._setting("click_through",false)
+	check(root.mouse_passthrough_polygon.is_empty(), "click-through can be disabled")
+	app._setting("ui_scale",0.8)
+	check(root.size == Vector2i(192,232), "UI scale resizes native window")
+	app._setting("ui_scale",1.0)
+	app._setting("paused",true)
+	var energy_before: float = app.pet.energy
+	app._process(1)
+	check(app.pet.energy == energy_before and app.room_ui.settings.paused.button_pressed, "pause setting synchronizes UI and simulation")
+	app._setting("paused",false)
+	if app.tray_available:
+		app._hide_to_tray()
+		check(app.hidden_to_tray and not root.visible, "native tray hide removes window")
+		app._restore_from_tray()
+		check(not app.hidden_to_tray and root.visible and app.room_open, "tray restore brings back room")
+	var before_reset: int = app.pet.friendship
+	app.room_ui.reset_dialog.popup_centered()
+	check(app.pet.friendship == before_reset, "opening reset confirmation preserves progress")
+	app.room_ui.reset_dialog.hide()
+	app.room_ui.reset_dialog.confirmed.emit()
+	check(app.pet.friendship == 0 and app.pet.focus_sessions == 0 and app.pet.experience == 0, "confirmed reset clears progression")
+	check(app.pet.ui_scale == 1.0 and app.pet.focus_minutes == 7, "reset keeps preferences")
+	var fixtures := DirAccess.open("user://")
+	for name in fixtures.get_files():
+		if name.begins_with(app.store.path.get_file()+".before-reset-"):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://"+name))
 	for suffix in ["", ".bak", ".tmp"]:
 		var file_path: String = app.store.path + suffix
 		if FileAccess.file_exists(file_path):
@@ -94,6 +131,7 @@ func _run() -> void:
 
 
 func _capture(name: String) -> void:
+	app._refresh()
 	await create_timer(0.2).timeout
 	await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
