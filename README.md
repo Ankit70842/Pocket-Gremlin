@@ -7,9 +7,11 @@ Meet **Dewkin**, an original cloud-forest creature that quietly shares your Wind
 
 ## Run
 
-Download the portable ZIP from this repository's Releases when available, extract it and double-click **Start Pocket Gremlin.cmd**. Keep the executable, resource pack and `native/bin` folder together. Windows x64 is required.
+**[Download Pocket Gremlin v0.3.0 for Windows (ZIP)](https://github.com/Ankit70842/Pocket-Gremlin/releases/download/v0.3.0/PocketGremlin-0.3.0.zip)** · [Release notes and checksum](https://github.com/Ankit70842/Pocket-Gremlin/releases/tag/v0.3.0)
 
-On the development machine, the bundle is `build/PocketGremlin-0.3.0/`, with `build/PocketGremlin-0.3.0.zip` beside it. The root **Start Pocket Gremlin.cmd** runs current source using the local Godot engine. Run one copy at a time; use the tray menu to save and quit.
+Extract the portable ZIP and double-click **Start Pocket Gremlin.cmd**. Keep the executable, resource pack and `native/bin` folder together. Windows x64 is required.
+
+Run one copy at a time; use the tray menu to save and quit.
 
 ## A little company, very little interface
 
@@ -37,6 +39,8 @@ The small native bridge applies toolwindow styling, reads DPI and hides/restores
 Progress is local at `%APPDATA%/Godot/app_userdata/Pocket Gremlin/companion.json`. It saves every 30 seconds and on Quit. The previous valid save is retained as `.bak`; v1/v2 migration first preserves `.v1-backup` / `.v2-backup`. Needs, XP, friendship, outfits, statistics, preferences and position remain. Evolution is never forced during migration. A resumed timer starts paused. Confirmed reset archives progress and keeps preferences. Future-version saves are not replaced. Use v0.3 after upgrading; older builds cannot understand all v3 fields.
 
 ## Develop and build
+
+Local build outputs are `build/PocketGremlin-0.3.0/` and `build/PocketGremlin-0.3.0.zip`. The root **Start Pocket Gremlin.cmd** runs current source using the local Godot engine.
 
 Godot **4.5.1**, GDScript and Windows APIs; no third-party gameplay dependencies. Open `project.godot` in Godot and press F5, or set `GODOT_EXE` to your executable. The native helper requires MinGW GCC only when rebuilding it:
 
