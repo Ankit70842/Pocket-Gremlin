@@ -1,5 +1,9 @@
 ﻿# Pocket Gremlin 0.3.0
 
+![Godot](https://img.shields.io/badge/Godot-4.5.1-478CBF?logo=godot-engine&logoColor=white)
+![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows&logoColor=white)
+![Latest release](https://img.shields.io/github/v/release/Ankit70842/Pocket-Gremlin?display_name=tag)
+
 Meet **Dewkin**, an original cloud-forest creature that quietly shares your Windows desktop. Illustrated poses, expressive eyes, petal ears and a dewdrop tail. No account, internet connection or AI API is needed to run it.
 
 <img src="docs/images/v03-desktop.png" alt="Actual creature-only viewport" width="260">
